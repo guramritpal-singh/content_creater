@@ -1,0 +1,47 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { createJob, decideJob } from "@/lib/api";
+
+export interface FormState {
+  error: string | null;
+}
+
+export async function createJobAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const topic = String(formData.get("topic") ?? "").trim();
+  const audience = String(formData.get("audience") ?? "").trim();
+  const duration = Number(formData.get("duration_minutes"));
+
+  if (topic.length < 3 || topic.length > 300) {
+    return { error: "Topic must be between 3 and 300 characters." };
+  }
+  if (!Number.isInteger(duration) || duration < 1 || duration > 30) {
+    return { error: "Length must be a whole number of minutes from 1 to 30." };
+  }
+
+  const { job, error } = await createJob({
+    topic,
+    audience: audience || "a general audience",
+    duration_minutes: duration,
+    voiceover: formData.get("voiceover") === "on",
+    make_video: formData.get("make_video") === "on",
+    require_approval: formData.get("require_approval") === "on",
+  });
+  if (error || !job) {
+    return { error: error ?? "Could not create the job." };
+  }
+  redirect(`/jobs/${job.id}`);
+}
+
+/** Bound to a job id in the detail page: `action={decideJobAction.bind(null, id, "approve")}`. */
+export async function decideJobAction(
+  id: string,
+  decision: "approve" | "reject",
+): Promise<void> {
+  await decideJob(id, decision);
+  refresh();
+}

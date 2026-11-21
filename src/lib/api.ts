@@ -1,0 +1,134 @@
+export type JobStatus =
+  | "queued"
+  | "running"
+  | "awaiting_approval"
+  | "completed"
+  | "failed"
+  | "rejected";
+
+export type StepStatus = "pending" | "running" | "done" | "skipped" | "failed";
+
+export interface Step {
+  key: string;
+  label: string;
+  status: StepStatus;
+  detail: string | null;
+}
+
+export interface JobRequest {
+  topic: string;
+  audience: string;
+  duration_minutes: number;
+  voiceover: boolean;
+  make_video: boolean;
+  require_approval: boolean;
+}
+
+export interface Job {
+  id: string;
+  status: JobStatus;
+  request: JobRequest;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  error: string | null;
+  steps?: Step[];
+  files?: string[];
+}
+
+export const API_BASE_URL = process.env.API_BASE_URL ?? "http://127.0.0.1:8000";
+
+/** Server-side only: the API key never reaches the browser. */
+export function apiHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return process.env.API_KEY ? { "X-API-Key": process.env.API_KEY, ...extra } : extra;
+}
+
+export async function getJobs(): Promise<{ jobs: Job[]; error: string | null }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/jobs`, {
+      headers: apiHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      return { jobs: [], error: `API returned ${res.status}` };
+    }
+    return { jobs: (await res.json()) as Job[], error: null };
+  } catch {
+    return { jobs: [], error: `Cannot reach the API at ${API_BASE_URL}` };
+  }
+}
+
+export async function getJob(
+  id: string,
+): Promise<{ job: Job | null; error: string | null }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/jobs/${encodeURIComponent(id)}`, {
+      headers: apiHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.status === 404) return { job: null, error: null };
+    if (!res.ok) return { job: null, error: `API returned ${res.status}` };
+    return { job: (await res.json()) as Job, error: null };
+  } catch {
+    return { job: null, error: `Cannot reach the API at ${API_BASE_URL}` };
+  }
+}
+
+/** Reads a text output file (script, storyboard, package) of a job. */
+export async function getJobText(id: string, path: string): Promise<string | null> {
+  try {
+    const url = `${API_BASE_URL}/jobs/${encodeURIComponent(id)}/files/${path
+      .split("/")
+      .map(encodeURIComponent)
+      .join("/")}`;
+    const res = await fetch(url, {
+      headers: apiHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    return res.ok ? await res.text() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Approve or reject a job's draft. Returns an error message, or null on success. */
+export async function decideJob(
+  id: string,
+  decision: "approve" | "reject",
+): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/jobs/${encodeURIComponent(id)}/${decision}`, {
+      method: "POST",
+      headers: apiHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.status === 409) return "This job is no longer awaiting approval.";
+    return res.ok ? null : `API returned ${res.status}`;
+  } catch {
+    return `Cannot reach the API at ${API_BASE_URL}`;
+  }
+}
+
+export async function createJob(
+  request: JobRequest,
+): Promise<{ job: Job | null; error: string | null }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/jobs`, {
+      method: "POST",
+      headers: apiHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(request),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      return { job: null, error: `API returned ${res.status}` };
+    }
+    return { job: (await res.json()) as Job, error: null };
+  } catch {
+    return { job: null, error: `Cannot reach the API at ${API_BASE_URL}` };
+  }
+}
