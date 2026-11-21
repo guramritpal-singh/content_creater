@@ -1,3 +1,4 @@
+import Link from "next/link";
 import StatusBadge from "@/components/StatusBadge";
 import { getJobs, type JobStatus } from "@/lib/api";
 
@@ -59,6 +60,7 @@ export default async function DashboardData() {
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-slate-500 uppercase dark:text-slate-400">
                 <tr>
+                  <th className="px-4 py-2 font-medium">ID</th>
                   <th className="px-4 py-2 font-medium">Topic</th>
                   <th className="px-4 py-2 font-medium">Status</th>
                   <th className="px-4 py-2 font-medium">Length</th>
@@ -71,7 +73,19 @@ export default async function DashboardData() {
                     key={job.id}
                     className="border-t border-slate-100 dark:border-slate-800"
                   >
-                    <td className="px-4 py-3 font-medium">{job.request.topic}</td>
+                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">
+                      <Link
+                        href={`/jobs/${job.id}`}
+                        className="text-red-700 hover:underline dark:text-red-300"
+                      >
+                        {job.id}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 font-medium">
+                      <Link href={`/jobs/${job.id}`} className="hover:underline">
+                        {job.request.topic}
+                      </Link>
+                    </td>
                     <td className="px-4 py-3">
                       <StatusBadge status={job.status} />
                     </td>

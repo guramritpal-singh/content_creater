@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { createJob, decideJob } from "@/lib/api";
+import { createJob, decideJob, getJob } from "@/lib/api";
 
 export interface FormState {
   error: string | null;
@@ -35,6 +35,19 @@ export async function createJobAction(
     return { error: error ?? "Could not create the job." };
   }
   redirect(`/jobs/${job.id}`);
+}
+
+/** Starts a new job with the same settings as an existing one. */
+export async function rerunJobAction(id: string): Promise<FormState> {
+  const { job, error } = await getJob(id);
+  if (error || !job) {
+    return { error: error ?? "Job not found." };
+  }
+  const { job: created, error: createError } = await createJob(job.request);
+  if (createError || !created) {
+    return { error: createError ?? "Could not start the job." };
+  }
+  redirect(`/jobs/${created.id}`);
 }
 
 /** Bound to a job id in the detail page: `action={decideJobAction.bind(null, id, "approve")}`. */

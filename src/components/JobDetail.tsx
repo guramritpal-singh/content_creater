@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AutoRefresh from "@/components/AutoRefresh";
 import { formatDate } from "@/components/JobsList";
+import RerunButton from "@/components/RerunButton";
 import ReviewPanel from "@/components/ReviewPanel";
 import StatusBadge from "@/components/StatusBadge";
 import StepList from "@/components/StepList";
@@ -39,9 +40,11 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
         <StatusBadge status={job.status} />
       </div>
       <p className="text-sm text-slate-500 dark:text-slate-400">
-        {job.request.audience} · {job.request.duration_minutes} min · created{" "}
-        {formatDate(job.created_at)} UTC
+        <span className="font-mono">{job.id}</span> · {job.request.audience} ·{" "}
+        {job.request.duration_minutes} min · created {formatDate(job.created_at)} UTC
       </p>
+
+      {!active && job.status !== "awaiting_approval" && <RerunButton jobId={job.id} />}
 
       {job.steps && job.steps.length > 0 && <StepList steps={job.steps} />}
 
