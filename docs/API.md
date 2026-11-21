@@ -1,0 +1,315 @@
+# Content Flow API
+
+REST API for starting and tracking YouTube content jobs. A job runs the full pipeline: research, script, storyboard, packaging, then optional voiceover and video.
+
+- **Source:** `src/content_creater_flow/api.py`
+- **Start:** `uv run serve` (default `http://127.0.0.1:8000`)
+- **Interactive docs:** `GET /docs` (Swagger UI) and `GET /openapi.json`
+- **Format:** JSON requests and responses, except file downloads.
+
+## Configuration
+
+Set in `.env` or the environment.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `HOST` | `127.0.0.1` | Bind address |
+| `PORT` | `8000` | Port |
+| `API_KEY` | _(unset)_ | If set, every endpoint except `/health` requires the `X-API-Key` header |
+| `MAX_CONCURRENT_JOBS` | `1` | Jobs run at once; the rest wait as `queued` |
+| `JOBS_DIR` | `output/jobs` | Where job folders are stored |
+| `ANTHROPIC_API_KEY` | _(required)_ | Claude, used by the agents |
+| `ELEVENLABS_API_KEY` | _(optional)_ | Voiceover; skipped if unset |
+| `PEXELS_API_KEY` | _(optional)_ | Stock footage; plain background if unset |
+| `LLM_MODEL` | `anthropic/claude-sonnet-5-5` | Override the model |
+
+## Authentication
+
+If `API_KEY` is set on the server, send it on every request except `/health`:
+
+```
+X-API-Key: <your key>
+```
+
+A missing or wrong key returns `401`. If `API_KEY` is not set, the API is open, so only expose it on localhost.
+
+## Job lifecycle
+
+```
+                                  ┌─► completed
+queued ─► running ─┬─ (no approval)┘
+                   │
+                   └─ (require_approval) ─► awaiting_approval ─┬─ approve ─► running ─► completed
+                                                               └─ reject ──► rejected
+                 any running phase can end in ─► failed
+```
+
+- `queued`: accepted, waiting for a free worker.
+- `running`: the pipeline is executing. A full run takes a few minutes.
+- `awaiting_approval`: only when `require_approval` is true. The draft (script, storyboard, title/description) is ready and the job is paused before the paid voiceover and video steps. It stays paused until you call `approve` or `reject`, and survives a server restart.
+- `completed`: finished; output files are available.
+- `rejected`: you rejected the draft. The script and storyboard files remain; voiceover and video were never run.
+- `failed`: see the `error` field. A job also becomes `failed` if the server restarts while it is `queued` or `running`.
+
+Poll `GET /jobs/{id}` until the status is `completed`, `failed` or `rejected`, or `awaiting_approval` if you asked for approval.
+
+## Step-level progress
+
+`GET /jobs/{id}` (and the `POST /jobs` response) includes a `steps` array, so you can show exactly where a job is:
+
+```json
+"steps": [
+  { "key": "research",   "label": "Researching the topic",              "status": "done",    "detail": null },
+  { "key": "script",     "label": "Writing the script",                 "status": "running", "detail": null },
+  { "key": "storyboard", "label": "Building the storyboard",            "status": "pending", "detail": null },
+  { "key": "packaging",  "label": "Writing title, description and tags","status": "pending", "detail": null },
+  { "key": "review",     "label": "Waiting for your approval",          "status": "pending", "detail": null },
+  { "key": "voiceover",  "label": "Recording the voiceover",            "status": "pending", "detail": null },
+  { "key": "video",      "label": "Rendering the video",                "status": "pending", "detail": null }
+]
+```
+
+- Step `status` is `pending`, `running`, `done`, `skipped` or `failed`.
+- `detail` carries extra info, such as `"Scene 3 of 12"` during voiceover and video, or the failure message.
+- The list only contains steps that apply: `review` appears only with `require_approval`, `voiceover` only if `voiceover` is true, and `video` only if `make_video` is true.
+
+---
+
+## Endpoints
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/health` | No | Liveness check |
+| `POST` | `/jobs` | Yes | Start a job |
+| `GET` | `/jobs` | Yes | List all jobs, newest first |
+| `GET` | `/jobs/{id}` | Yes | One job, with its steps and output files |
+| `POST` | `/jobs/{id}/approve` | Yes | Approve a draft; voiceover and video then run |
+| `POST` | `/jobs/{id}/reject` | Yes | Reject a draft; nothing more is spent |
+| `GET` | `/jobs/{id}/files/{path}` | Yes | Download an output file |
+
+### `GET /health`
+
+**200**
+```json
+{ "status": "ok" }
+```
+
+### `POST /jobs`
+
+Starts a job and returns immediately.
+
+**Request body** (`Content-Type: application/json`)
+
+| Field | Type | Required | Default | Rules |
+|---|---|---|---|---|
+| `topic` | string | **yes** | | 3 to 300 characters |
+| `audience` | string | no | `"a general audience"` | Who the video is for |
+| `duration_minutes` | integer | no | `5` | 1 to 30 |
+| `voiceover` | boolean | no | `true` | Generate MP3s with ElevenLabs. Skipped (not an error) if `ELEVENLABS_API_KEY` is unset |
+| `make_video` | boolean | no | `true` | Assemble `video/final.mp4`. Without voiceover audio, scenes use their estimated duration and are silent |
+| `require_approval` | boolean | no | `false` | Pause after the draft (script, storyboard, title/description) with status `awaiting_approval`, until you call `approve` or `reject`. Ignored if both `voiceover` and `make_video` are false, since there is nothing to approve before |
+
+Minimal example:
+```json
+{ "topic": "How RAG works" }
+```
+
+Full example:
+```json
+{
+  "topic": "How RAG works",
+  "audience": "beginners",
+  "duration_minutes": 8,
+  "voiceover": true,
+  "make_video": true,
+  "require_approval": true
+}
+```
+
+**Response `202 Accepted`**
+```json
+{
+  "id": "3f9a1c0b7e21",
+  "status": "queued",
+  "request": {
+    "topic": "How RAG works",
+    "audience": "beginners",
+    "duration_minutes": 8,
+    "voiceover": true,
+    "make_video": true,
+    "require_approval": true
+  },
+  "created_at": "2026-11-21T10:05:00+00:00",
+  "started_at": null,
+  "finished_at": null,
+  "error": null,
+  "steps": [ { "key": "research", "label": "Researching the topic", "status": "pending", "detail": null } ]
+}
+```
+(`steps` lists every planned step; shortened here.)
+
+**Errors**
+- `401`: missing or invalid API key.
+- `422`: invalid body, for example `topic` too short or `duration_minutes` above 30.
+
+### `GET /jobs`
+
+Returns an array of job objects (same shape as above, without `files`), newest first.
+
+### `GET /jobs/{id}`
+
+Returns the job object plus a `files` array. `id` is the 12-character value returned by `POST /jobs`.
+
+**Response `200`**
+```json
+{
+  "id": "3f9a1c0b7e21",
+  "status": "completed",
+  "request": { "topic": "How RAG works", "audience": "beginners", "duration_minutes": 8, "voiceover": true, "make_video": true },
+  "created_at": "2026-11-21T10:05:00+00:00",
+  "started_at": "2026-11-21T10:05:01+00:00",
+  "finished_at": "2026-11-21T10:09:42+00:00",
+  "error": null,
+  "files": [
+    "audio/narration.mp3",
+    "audio/scene_01.mp3",
+    "script.md",
+    "storyboard.json",
+    "video/final.mp4",
+    "youtube_package.md"
+  ]
+}
+```
+
+**Errors:** `401`, `404` (`Job not found`).
+
+#### Job object fields
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | 12 hex characters |
+| `status` | string | `queued`, `running`, `awaiting_approval`, `completed`, `failed` or `rejected` |
+| `request` | object | The payload you submitted, with defaults filled in |
+| `created_at` | string | ISO 8601, UTC |
+| `started_at` | string or null | Set when the job starts running |
+| `finished_at` | string or null | Set on `completed` or `failed` |
+| `error` | string or null | Failure message, for example `TypeError: ...` |
+| `steps` | object[] | Only on `GET /jobs/{id}` and the create/approve/reject responses; see Step-level progress |
+| `files` | string[] | Only on `GET /jobs/{id}`; relative paths of output files |
+
+### `POST /jobs/{id}/approve`
+
+Approves a job whose status is `awaiting_approval`. Voiceover and video then run in the background, and the status becomes `running` immediately. No body is needed.
+
+**Response `200`:** the full job object, as from `GET /jobs/{id}`.
+
+**Errors:** `401`; `404` (unknown job); `409` if the job is not `awaiting_approval` (already approved, rejected, finished, or still drafting).
+
+### `POST /jobs/{id}/reject`
+
+Rejects a draft. The job becomes `rejected`, the `review` step is marked done with detail `Rejected`, and the remaining steps are `skipped`. The script, storyboard and title/description files are kept. No voiceover or video credits are spent.
+
+**Response `200`:** the full job object. **Errors:** `401`, `404`, `409` (same as `approve`).
+
+### `GET /jobs/{id}/files/{path}`
+
+Downloads one output file. `path` is a value from the job's `files` array and may contain slashes, for example `video/final.mp4`.
+
+- **Response `200`:** the raw file, with a content type guessed from the extension.
+- HTTP range requests are supported, so `video/final.mp4` can be streamed and seeked in a `<video>` tag.
+- **Errors:** `401`, `404` (`File not found`, or a path that escapes the job folder).
+
+## Output files
+
+| File | When | Contents |
+|---|---|---|
+| `script.md` | always | Full spoken narration script |
+| `storyboard.json` | always | Scenes: narration, on-screen text, visual direction, footage keywords, duration |
+| `youtube_package.md` | always | 5 title options, description with chapters, tags, thumbnail concept |
+| `audio/scene_NN.mp3` | `voiceover` on and ElevenLabs key set | One voiceover clip per scene |
+| `audio/narration.mp3` | same | All scenes joined |
+| `video/final.mp4` | `make_video` on | 1920x1080, 30 fps H.264 + AAC |
+
+### `storyboard.json` shape
+```json
+{
+  "scenes": [
+    {
+      "number": 1,
+      "narration": "Exact spoken text for this scene.",
+      "on_screen_text": "Max 8 words",
+      "visual_direction": "What the viewer sees",
+      "footage_keywords": ["robot", "office"],
+      "duration_seconds": 12
+    }
+  ]
+}
+```
+
+## Error format
+
+Errors use FastAPI's standard body:
+
+```json
+{ "detail": "Invalid or missing X-API-Key" }
+```
+
+`422` validation errors return a `detail` array, one entry per invalid field:
+
+```json
+{
+  "detail": [
+    {
+      "type": "string_too_short",
+      "loc": ["body", "topic"],
+      "msg": "String should have at least 3 characters",
+      "input": "a"
+    }
+  ]
+}
+```
+
+## Examples
+
+Use `curl.exe` on Windows PowerShell, because plain `curl` is an alias for `Invoke-WebRequest`.
+
+**Start a job that pauses for approval**
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/jobs `
+  -H "Content-Type: application/json" `
+  -H "X-API-Key: YOUR_KEY" `
+  -d '{\"topic\":\"How RAG works\",\"audience\":\"beginners\",\"duration_minutes\":5,\"require_approval\":true}'
+```
+
+**Approve or reject it once the status is `awaiting_approval`**
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/jobs/3f9a1c0b7e21/approve -H "X-API-Key: YOUR_KEY"
+curl.exe -X POST http://127.0.0.1:8000/jobs/3f9a1c0b7e21/reject  -H "X-API-Key: YOUR_KEY"
+```
+
+**Check status**
+```powershell
+curl.exe http://127.0.0.1:8000/jobs/3f9a1c0b7e21 -H "X-API-Key: YOUR_KEY"
+```
+
+**Download the video**
+```powershell
+curl.exe -o final.mp4 http://127.0.0.1:8000/jobs/3f9a1c0b7e21/files/video/final.mp4 -H "X-API-Key: YOUR_KEY"
+```
+
+**PowerShell-native**
+```powershell
+$h = @{ "X-API-Key" = "YOUR_KEY" }
+$job = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/jobs -Headers $h `
+  -ContentType "application/json" -Body '{"topic":"How RAG works"}'
+do { Start-Sleep 10; $s = Invoke-RestMethod "http://127.0.0.1:8000/jobs/$($job.id)" -Headers $h; $s.status }
+while ($s.status -in "queued","running")
+```
+
+## Notes
+
+- Jobs run inside the server process. Restarting the server marks `queued` and `running` jobs as `failed`; jobs in `awaiting_approval` are kept and can still be approved afterwards.
+- The approval gate sits before the paid voiceover and video steps, but after the Claude calls for the draft, which have already been made.
+- Each job writes to its own folder, `<JOBS_DIR>/<id>/`, so concurrent jobs never overwrite each other.
+- Every job spends Anthropic credits, and ElevenLabs credits if `voiceover` is on. Set `API_KEY` before exposing the server beyond localhost.
+- The web app (`content_creator_web`) calls this API from its server side, so the browser never sees `API_KEY`.

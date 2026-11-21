@@ -1,0 +1,47 @@
+"""Voiceover and video production, run after the draft (and optional approval)."""
+
+import os
+from pathlib import Path
+
+from content_creater_flow.models import Storyboard
+from content_creater_flow.progress import Progress
+from content_creater_flow.tools.elevenlabs_tts import synthesize
+from content_creater_flow.tools.video_assembler import assemble_video
+
+
+def produce(
+    out_dir: Path,
+    storyboard: Storyboard,
+    voiceover: bool,
+    make_video: bool,
+    progress: Progress,
+) -> None:
+    audio_dir = out_dir / "audio"
+    scenes = storyboard.scenes
+
+    if voiceover:
+        if not os.getenv("ELEVENLABS_API_KEY"):
+            progress.skip("voiceover", "ELEVENLABS_API_KEY is not set")
+        else:
+            progress.start("voiceover", f"Scene 0 of {len(scenes)}")
+            parts = []
+            for i, scene in enumerate(scenes, start=1):
+                path = audio_dir / f"scene_{scene.number:02d}.mp3"
+                synthesize(scene.narration, path)
+                parts.append(path)
+                progress.start("voiceover", f"Scene {i} of {len(scenes)}")
+            # MP3 frames can be concatenated directly for a full-length narration track.
+            (audio_dir / "narration.mp3").write_bytes(
+                b"".join(p.read_bytes() for p in parts)
+            )
+            progress.done("voiceover")
+
+    if make_video:
+        progress.start("video", f"Scene 0 of {len(scenes)}")
+        assemble_video(
+            storyboard,
+            audio_dir,
+            out_dir / "video",
+            on_scene=lambda i, total: progress.start("video", f"Scene {i} of {total}"),
+        )
+        progress.done("video")

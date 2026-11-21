@@ -1,0 +1,167 @@
+import os
+import subprocess
+import textwrap
+from collections.abc import Callable
+from pathlib import Path
+
+import imageio_ffmpeg
+import requests
+from mutagen.mp3 import MP3
+from PIL import Image, ImageDraw, ImageFont
+
+from content_creater_flow.models import Scene, Storyboard
+
+WIDTH, HEIGHT, FPS = 1920, 1080, 30
+BG_COLOR = "0x0f172a"
+FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+FONT_CANDIDATES = [
+    "C:/Windows/Fonts/arialbd.ttf",
+    "/Library/Fonts/Arial Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+]
+
+
+def _font(size: int) -> ImageFont.ImageFont:
+    for candidate in FONT_CANDIDATES:
+        if Path(candidate).exists():
+            return ImageFont.truetype(candidate, size)
+    return ImageFont.load_default()
+
+
+def render_overlay(text: str, path: Path) -> Path:
+    """Transparent 1920x1080 PNG holding the scene's on-screen text on a dark band."""
+    image = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    if text.strip():
+        draw = ImageDraw.Draw(image)
+        font = _font(84)
+        lines = textwrap.wrap(text.strip(), width=30)
+        line_height = 104
+        block_height = line_height * len(lines)
+        top = HEIGHT - 120 - block_height
+        draw.rectangle(
+            [0, top - 40, WIDTH, top + block_height + 30], fill=(0, 0, 0, 150)
+        )
+        for i, line in enumerate(lines):
+            width = draw.textlength(line, font=font)
+            draw.text(
+                ((WIDTH - width) / 2, top + i * line_height),
+                line,
+                font=font,
+                fill=(255, 255, 255, 255),
+            )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path)
+    return path
+
+
+def fetch_stock_clip(keywords: list[str], dest: Path) -> Path | None:
+    """Download a landscape HD clip from Pexels. Returns None if unavailable."""
+    api_key = os.getenv("PEXELS_API_KEY")
+    if not api_key or not keywords:
+        return None
+    if dest.exists():
+        return dest
+    try:
+        response = requests.get(
+            "https://api.pexels.com/videos/search",
+            headers={"Authorization": api_key},
+            params={
+                "query": " ".join(keywords[:3]),
+                "orientation": "landscape",
+                "per_page": 5,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        for video in response.json().get("videos", []):
+            files = [
+                f
+                for f in video.get("video_files", [])
+                if f.get("file_type") == "video/mp4" and 1280 <= (f.get("width") or 0) <= 1920
+            ]
+            if not files:
+                continue
+            data = requests.get(files[0]["link"], timeout=120)
+            data.raise_for_status()
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data.content)
+            return dest
+    except requests.RequestException as exc:
+        print(f"Pexels lookup failed ({exc}); using a plain background")
+    return None
+
+
+def _run(cmd: list[str]) -> None:
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed:\n{result.stderr[-1500:]}")
+
+
+def render_scene(scene: Scene, audio: Path | None, work_dir: Path, out_path: Path) -> Path:
+    overlay = render_overlay(scene.on_screen_text, work_dir / f"overlay_{scene.number:02d}.png")
+    clip = fetch_stock_clip(scene.footage_keywords, work_dir / f"clip_{scene.number:02d}.mp4")
+
+    has_audio = audio is not None and audio.exists()
+    duration = (
+        MP3(str(audio)).info.length + 0.4 if has_audio else float(scene.duration_seconds)
+    )
+
+    cmd = [FFMPEG, "-y"]
+    if clip:
+        cmd += ["-stream_loop", "-1", "-i", str(clip)]
+    else:
+        cmd += ["-f", "lavfi", "-i", f"color=c={BG_COLOR}:s={WIDTH}x{HEIGHT}:r={FPS}"]
+    cmd += ["-loop", "1", "-framerate", str(FPS), "-i", str(overlay)]
+    if has_audio:
+        cmd += ["-i", str(audio)]
+    else:
+        cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
+
+    video_filter = (
+        f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
+        f"crop={WIDTH}:{HEIGHT},setsar=1,fps={FPS}"
+        + (",eq=brightness=-0.08" if clip else "")
+        + "[bg];"
+        "[bg][1:v]overlay=0:0:format=auto[v]"
+    )
+    cmd += [
+        "-filter_complex", video_filter,
+        "-map", "[v]", "-map", "2:a",
+        "-t", f"{duration:.2f}",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-ar", "44100", "-ac", "2",
+        str(out_path),
+    ]
+    _run(cmd)
+    return out_path
+
+
+def assemble_video(
+    storyboard: Storyboard,
+    audio_dir: Path,
+    out_dir: Path,
+    on_scene: Callable[[int, int], None] | None = None,
+) -> Path:
+    """Render every scene, then join them into out_dir/final.mp4."""
+    work_dir = out_dir / "work"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    scene_files = []
+    total = len(storyboard.scenes)
+    for index, scene in enumerate(storyboard.scenes, start=1):
+        audio = audio_dir / f"scene_{scene.number:02d}.mp3"
+        scene_out = work_dir / f"scene_{scene.number:02d}.mp4"
+        render_scene(scene, audio if audio.exists() else None, work_dir, scene_out)
+        scene_files.append(scene_out)
+        print(f"Rendered scene {scene.number}")
+        if on_scene:
+            on_scene(index, total)
+
+    list_file = work_dir / "concat.txt"
+    list_file.write_text(
+        "\n".join(f"file '{p.resolve().as_posix()}'" for p in scene_files),
+        encoding="utf-8",
+    )
+    final = out_dir / "final.mp4"
+    _run([FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", str(list_file), "-c", "copy", str(final)])
+    return final

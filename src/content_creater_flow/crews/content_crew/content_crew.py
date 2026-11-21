@@ -1,11 +1,26 @@
-from crewai import Agent, Crew, Process, Task, LLM
+import os
+
+from crewai import Agent, Crew, LLM, Process, Task
 from crewai.agents.agent_builder.base_agent import BaseAgent
 from crewai.project import CrewBase, agent, crew, task
+
+from content_creater_flow.models import Storyboard
+
+
+def build_llm() -> LLM:
+    """Claude by default; set LLM_MODEL (and LLM_BASE_URL/LLM_API_KEY) to use another provider."""
+    return LLM(
+        model=os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5-5"),
+        base_url=os.getenv("LLM_BASE_URL") or None,
+        api_key=os.getenv("LLM_API_KEY") or None,
+        max_tokens=int(os.getenv("LLM_MAX_TOKENS", "4096")),
+        temperature=0.7,
+    )
 
 
 @CrewBase
 class ContentCrew:
-    """Content Crew"""
+    """YouTube content crew: research, script, storyboard, packaging."""
 
     agents: list[BaseAgent]
     tasks: list[Task]
@@ -13,55 +28,62 @@ class ContentCrew:
     agents_config = "config/agents.yaml"
     tasks_config = "config/tasks.yaml"
 
-    local_llm = LLM(
-        model="openai/llama-3.2-1b-instruct",
-        base_url="http://192.168.58.104:1234/v1",
-        api_key="sk-lm-XKfnJvbI:KgVKpARYUfSHgJIxzOBg",
-        max_tokens=512,
-        temperature=0.7,
-    )
-
     @agent
-    def planner(self) -> Agent:
+    def researcher(self) -> Agent:
         return Agent(
-            config=self.agents_config["planner"],  # type: ignore[index]
-            llm=self.local_llm
-        )
-    @agent
-    def writer(self) -> Agent:
-        return Agent(
-            config=self.agents_config["writer"],  # type: ignore[index]
-            llm=self.local_llm
+            config=self.agents_config["researcher"],  # type: ignore[index]
+            llm=build_llm(),
         )
 
     @agent
-    def editor(self) -> Agent:
+    def scriptwriter(self) -> Agent:
         return Agent(
-            config=self.agents_config["editor"],  # type: ignore[index]
-            llm=self.local_llm
+            config=self.agents_config["scriptwriter"],  # type: ignore[index]
+            llm=build_llm(),
+        )
+
+    @agent
+    def scene_director(self) -> Agent:
+        return Agent(
+            config=self.agents_config["scene_director"],  # type: ignore[index]
+            llm=build_llm(),
+        )
+
+    @agent
+    def packager(self) -> Agent:
+        return Agent(
+            config=self.agents_config["packager"],  # type: ignore[index]
+            llm=build_llm(),
         )
 
     @task
-    def planning_task(self) -> Task:
+    def research_task(self) -> Task:
         return Task(
-            config=self.tasks_config["planning_task"],  # type: ignore[index]
+            config=self.tasks_config["research_task"],  # type: ignore[index]
         )
 
     @task
-    def writing_task(self) -> Task:
+    def script_task(self) -> Task:
         return Task(
-            config=self.tasks_config["writing_task"],  # type: ignore[index]
+            config=self.tasks_config["script_task"],  # type: ignore[index]
         )
 
     @task
-    def editing_task(self) -> Task:
+    def scene_task(self) -> Task:
         return Task(
-            config=self.tasks_config["editing_task"],  # type: ignore[index]
+            config=self.tasks_config["scene_task"],  # type: ignore[index]
+            output_pydantic=Storyboard,
+        )
+
+    @task
+    def packaging_task(self) -> Task:
+        return Task(
+            config=self.tasks_config["packaging_task"],  # type: ignore[index]
         )
 
     @crew
     def crew(self) -> Crew:
-        """Creates the Content Crew"""
+        """Creates the YouTube Content Crew"""
         return Crew(
             agents=self.agents,
             tasks=self.tasks,
