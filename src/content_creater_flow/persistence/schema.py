@@ -1,0 +1,59 @@
+"""Tables for jobs, their workflow steps and the checkpointed step outputs.
+
+Large binary files (audio, video) stay on disk in the job folder; the database holds
+state and text. Unicode columns map to NVARCHAR on SQL Server.
+"""
+
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Unicode,
+    UnicodeText,
+)
+
+metadata = MetaData()
+
+jobs = Table(
+    "jobs",
+    metadata,
+    Column("id", String(12), primary_key=True),
+    Column("status", String(24), nullable=False),
+    Column("topic", Unicode(300), nullable=False),
+    Column("request_json", UnicodeText, nullable=False),
+    Column("created_at", DateTime, nullable=False),
+    Column("started_at", DateTime),
+    Column("finished_at", DateTime),
+    Column("error", UnicodeText),
+    Column("resume_count", Integer, nullable=False, server_default="0"),
+    Index("ix_jobs_status", "status"),
+    Index("ix_jobs_created_at", "created_at"),
+)
+
+job_steps = Table(
+    "job_steps",
+    metadata,
+    Column("job_id", String(12), ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True),
+    Column("step_key", String(24), primary_key=True),
+    Column("position", Integer, nullable=False),
+    Column("label", Unicode(120), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("detail", Unicode(400)),
+    Column("attempts", Integer, nullable=False, server_default="0"),
+    Column("started_at", DateTime),
+    Column("finished_at", DateTime),
+)
+
+job_artifacts = Table(
+    "job_artifacts",
+    metadata,
+    Column("job_id", String(12), ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True),
+    Column("name", String(24), primary_key=True),
+    Column("content", UnicodeText, nullable=False),
+    Column("updated_at", DateTime, nullable=False),
+)

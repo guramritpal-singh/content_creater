@@ -4,9 +4,9 @@ CrewAI tooling (`crewai run`, deployment) expects `kickoff` in `<package>/main.p
 The implementations live in `content_creater_flow.cli.commands`.
 """
 
-from content_creater_flow.cli.commands import kickoff, plot, run_with_trigger
+from content_creater_flow.cli.commands import kickoff, plot, resume, run_with_trigger
 
-__all__ = ["kickoff", "plot", "run_with_trigger"]
+__all__ = ["kickoff", "plot", "resume", "run_with_trigger"]
 
 if __name__ == "__main__":
     kickoff()

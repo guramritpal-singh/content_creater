@@ -1,0 +1,222 @@
+"""All reads and writes of job state. No other module talks to the database."""
+
+import json
+from collections.abc import Iterable
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import func, insert, select, update
+
+from content_creater_flow.persistence.engine import get_engine
+from content_creater_flow.persistence.schema import job_artifacts, job_steps, jobs
+
+
+def utcnow() -> datetime:
+    """Naive UTC, which is how timestamps are stored."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _iso(value: datetime | None) -> str | None:
+    return None if value is None else value.replace(tzinfo=timezone.utc).isoformat(timespec="seconds")
+
+
+def _job_dict(row: Any) -> dict:
+    return {
+        "id": row.id,
+        "status": row.status,
+        "request": json.loads(row.request_json),
+        "created_at": _iso(row.created_at),
+        "started_at": _iso(row.started_at),
+        "finished_at": _iso(row.finished_at),
+        "error": row.error,
+        "resume_count": row.resume_count,
+    }
+
+
+# ---- jobs ------------------------------------------------------------------------------
+
+
+def create_job(job_id: str, request: dict, steps: list[tuple[str, str]]) -> dict:
+    """Insert a queued job and its (key, label) steps in one transaction."""
+    with get_engine().begin() as conn:
+        conn.execute(
+            insert(jobs).values(
+                id=job_id,
+                status="queued",
+                topic=request["topic"],
+                request_json=json.dumps(request),
+                created_at=utcnow(),
+                resume_count=0,
+            )
+        )
+        conn.execute(
+            insert(job_steps),
+            [
+                {"job_id": job_id, "step_key": key, "position": i, "label": label,
+                 "status": "pending", "attempts": 0}
+                for i, (key, label) in enumerate(steps)
+            ],
+        )
+    return get_job(job_id)  # type: ignore[return-value]
+
+
+def get_job(job_id: str) -> dict | None:
+    with get_engine().connect() as conn:
+        row = conn.execute(select(jobs).where(jobs.c.id == job_id)).first()
+    return _job_dict(row) if row else None
+
+
+def list_jobs() -> list[dict]:
+    with get_engine().connect() as conn:
+        rows = conn.execute(select(jobs).order_by(jobs.c.created_at.desc(), jobs.c.id)).all()
+    return [_job_dict(r) for r in rows]
+
+
+def update_job(job_id: str, **values: Any) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(update(jobs).where(jobs.c.id == job_id).values(**values))
+
+
+def mark_running(job_id: str) -> None:
+    """status=running; started_at is set on the first run only (resumes keep it)."""
+    with get_engine().begin() as conn:
+        conn.execute(
+            update(jobs)
+            .where(jobs.c.id == job_id)
+            .values(status="running", started_at=func.coalesce(jobs.c.started_at, utcnow()))
+        )
+
+
+def transition(job_id: str, allowed: Iterable[str], to_status: str, **values: Any) -> bool:
+    """Atomically move a job to `to_status` only if it is currently in `allowed`.
+
+    Returns False if the status was different, so two concurrent requests (for example a
+    double-clicked Approve) cannot both win.
+    """
+    with get_engine().begin() as conn:
+        result = conn.execute(
+            update(jobs)
+            .where(jobs.c.id == job_id, jobs.c.status.in_(list(allowed)))
+            .values(status=to_status, **values)
+        )
+        return result.rowcount == 1
+
+
+def mark_interrupted(message: str) -> int:
+    """After a restart: jobs that were queued or running can no longer be running."""
+    with get_engine().begin() as conn:
+        stuck = [
+            r.id for r in conn.execute(select(jobs.c.id).where(jobs.c.status.in_(["queued", "running"])))
+        ]
+        if not stuck:
+            return 0
+        conn.execute(
+            update(jobs).where(jobs.c.id.in_(stuck))
+            .values(status="failed", error=message, finished_at=utcnow())
+        )
+        conn.execute(
+            update(job_steps)
+            .where(job_steps.c.job_id.in_(stuck), job_steps.c.status == "running")
+            .values(status="failed", detail=message, finished_at=utcnow())
+        )
+        return len(stuck)
+
+
+# ---- steps -----------------------------------------------------------------------------
+
+
+def get_steps(job_id: str) -> list[dict]:
+    with get_engine().connect() as conn:
+        rows = conn.execute(
+            select(job_steps).where(job_steps.c.job_id == job_id).order_by(job_steps.c.position)
+        ).all()
+    return [
+        {
+            "key": r.step_key,
+            "label": r.label,
+            "status": r.status,
+            "detail": r.detail,
+            "attempts": r.attempts,
+            "started_at": _iso(r.started_at),
+            "finished_at": _iso(r.finished_at),
+        }
+        for r in rows
+    ]
+
+
+def set_step(job_id: str, key: str, status: str, detail: str | None = None) -> None:
+    """Record a step transition. Entering `running` from another state counts as an attempt."""
+    with get_engine().begin() as conn:
+        row = conn.execute(
+            select(job_steps.c.status, job_steps.c.attempts).where(
+                job_steps.c.job_id == job_id, job_steps.c.step_key == key
+            )
+        ).first()
+        if row is None:
+            return
+        values: dict[str, Any] = {"status": status, "detail": detail[:400] if detail else None}
+        if status == "running":
+            if row.status != "running":
+                values.update(attempts=row.attempts + 1, started_at=utcnow(), finished_at=None)
+        elif status in ("done", "skipped", "failed"):
+            values["finished_at"] = utcnow()
+        conn.execute(
+            update(job_steps)
+            .where(job_steps.c.job_id == job_id, job_steps.c.step_key == key)
+            .values(**values)
+        )
+
+
+def fail_running_steps(job_id: str, detail: str) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(
+            update(job_steps)
+            .where(job_steps.c.job_id == job_id, job_steps.c.status == "running")
+            .values(status="failed", detail=detail[:400], finished_at=utcnow())
+        )
+
+
+def skip_pending_steps(job_id: str, detail: str | None) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(
+            update(job_steps)
+            .where(job_steps.c.job_id == job_id, job_steps.c.status == "pending")
+            .values(status="skipped", detail=detail)
+        )
+
+
+def reset_unfinished_steps(job_id: str) -> None:
+    """For resume: failed or interrupted steps go back to pending; done steps stay done."""
+    with get_engine().begin() as conn:
+        conn.execute(
+            update(job_steps)
+            .where(job_steps.c.job_id == job_id, job_steps.c.status.in_(["failed", "running"]))
+            .values(status="pending", detail=None, finished_at=None)
+        )
+
+
+# ---- artifacts (checkpointed step outputs) ----------------------------------------------
+
+
+def save_artifact(job_id: str, name: str, content: str) -> None:
+    with get_engine().begin() as conn:
+        updated = conn.execute(
+            update(job_artifacts)
+            .where(job_artifacts.c.job_id == job_id, job_artifacts.c.name == name)
+            .values(content=content, updated_at=utcnow())
+        )
+        if updated.rowcount == 0:
+            conn.execute(
+                insert(job_artifacts).values(
+                    job_id=job_id, name=name, content=content, updated_at=utcnow()
+                )
+            )
+
+
+def get_artifact(job_id: str, name: str) -> str | None:
+    with get_engine().connect() as conn:
+        return conn.execute(
+            select(job_artifacts.c.content).where(
+                job_artifacts.c.job_id == job_id, job_artifacts.c.name == name
+            )
+        ).scalar()

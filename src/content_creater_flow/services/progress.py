@@ -1,10 +1,6 @@
-"""Step-level progress for a job, stored as progress.json in the job folder."""
+"""Step-level progress for a job, stored in the database (job_steps table)."""
 
-import json
-import threading
-from pathlib import Path
-
-from content_creater_flow.services.fileutil import atomic_write_text, read_text_retry
+from content_creater_flow.persistence import repository
 
 STEP_LABELS = {
     "research": "Researching the topic",
@@ -15,8 +11,6 @@ STEP_LABELS = {
     "voiceover": "Recording the voiceover",
     "video": "Rendering the video",
 }
-
-_lock = threading.Lock()
 
 
 def plan_steps(voiceover: bool, make_video: bool, require_approval: bool) -> list[str]:
@@ -30,70 +24,36 @@ def plan_steps(voiceover: bool, make_video: bool, require_approval: bool) -> lis
     return steps
 
 
+def labelled_steps(keys: list[str]) -> list[tuple[str, str]]:
+    return [(key, STEP_LABELS[key]) for key in keys]
+
+
 class Progress:
-    """Each step is pending, running, done, skipped or failed, with an optional detail."""
+    """A job's steps. Each is pending, running, done, skipped or failed, with an optional detail."""
 
-    def __init__(self, out_dir: Path | str):
-        self.path = Path(out_dir) / "progress.json"
-
-    @classmethod
-    def create(cls, out_dir: Path | str, keys: list[str]) -> "Progress":
-        progress = cls(out_dir)
-        with _lock:
-            if not progress.path.exists():
-                progress.path.parent.mkdir(parents=True, exist_ok=True)
-                progress._write(
-                    [
-                        {"key": k, "label": STEP_LABELS[k], "status": "pending", "detail": None}
-                        for k in keys
-                    ]
-                )
-        return progress
+    def __init__(self, job_id: str):
+        self.job_id = job_id
 
     def read(self) -> list[dict]:
-        try:
-            return json.loads(read_text_retry(self.path))
-        except (OSError, json.JSONDecodeError):
-            return []
+        return repository.get_steps(self.job_id)
 
-    def _write(self, steps: list[dict]) -> None:
-        atomic_write_text(self.path, json.dumps(steps, indent=2))
+    def status(self, key: str) -> str | None:
+        return next((s["status"] for s in self.read() if s["key"] == key), None)
 
-    def _set(self, key: str, status: str, detail: str | None) -> None:
-        with _lock:
-            steps = self.read()
-            for step in steps:
-                if step["key"] == key:
-                    step["status"] = status
-                    step["detail"] = detail
-            if steps:
-                self._write(steps)
+    def is_done(self, key: str) -> bool:
+        return self.status(key) == "done"
 
     def start(self, key: str, detail: str | None = None) -> None:
-        self._set(key, "running", detail)
+        repository.set_step(self.job_id, key, "running", detail)
 
     def done(self, key: str, detail: str | None = None) -> None:
-        self._set(key, "done", detail)
+        repository.set_step(self.job_id, key, "done", detail)
 
     def skip(self, key: str, detail: str | None = None) -> None:
-        self._set(key, "skipped", detail)
+        repository.set_step(self.job_id, key, "skipped", detail)
 
     def fail_running(self, detail: str) -> None:
-        with _lock:
-            steps = self.read()
-            for step in steps:
-                if step["status"] == "running":
-                    step["status"] = "failed"
-                    step["detail"] = detail[:300]
-            if steps:
-                self._write(steps)
+        repository.fail_running_steps(self.job_id, detail)
 
     def skip_pending(self, detail: str | None = None) -> None:
-        with _lock:
-            steps = self.read()
-            for step in steps:
-                if step["status"] == "pending":
-                    step["status"] = "skipped"
-                    step["detail"] = detail
-            if steps:
-                self._write(steps)
+        repository.skip_pending_steps(self.job_id, detail)

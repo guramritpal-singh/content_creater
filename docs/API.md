@@ -17,11 +17,15 @@ Set in `.env` or the environment.
 | `PORT` | `8000` | Port |
 | `API_KEY` | _(unset)_ | If set, every endpoint except `/health` requires the `X-API-Key` header |
 | `MAX_CONCURRENT_JOBS` | `1` | Jobs run at once; the rest wait as `queued` |
-| `JOBS_DIR` | `output/jobs` | Where job folders are stored |
+| `DATABASE_URL` | local SQLite file `output/content_flow.db` | Where jobs, steps and checkpoints are stored. Accepts a Spring-style JDBC string (`jdbc:sqlserver://host:1433;databaseName=...;user=...;password=...;trustServerCertificate=true;`) or a SQLAlchemy URL. See [Database](#database) |
+| `ODBC_DRIVER` | newest installed "ODBC Driver N for SQL Server" | Override the SQL Server ODBC driver name |
+| `JOBS_DIR` | `output/jobs` | Where each job's generated files (audio, video, markdown) are stored |
 | `LLM_PROVIDER` | `auto` | `anthropic` (API key) or `claude_cli` (your logged-in Claude Code, no API key). `auto` uses the API when `ANTHROPIC_API_KEY` is set, otherwise the `claude` CLI |
 | `ANTHROPIC_API_KEY` | _(optional)_ | Claude API key. Not needed if you use the `claude_cli` provider |
 | `CLAUDE_CLI_PATH` | _(auto-detected)_ | Full path to the `claude` executable if it is not on `PATH` |
 | `ELEVENLABS_API_KEY` | _(optional)_ | Voiceover; skipped if unset |
+| `ELEVENLABS_VOICE_ID` | `21m00Tcm4TlvDq8ikWAM` ("Rachel") | Voice used for the voiceover step |
+| `ELEVENLABS_MODEL` | `eleven_multilingual_v2` | ElevenLabs model |
 | `PEXELS_API_KEY` | _(optional)_ | Stock footage; plain background if unset |
 | `LLM_MODEL` | `anthropic/claude-sonnet-5-5` (API), `sonnet` (CLI) | Override the model. With the CLI provider use an alias such as `sonnet` or `opus`, or a full model name |
 
@@ -43,7 +47,7 @@ queued ─► running ─┬─ (no approval)┘
                    │
                    └─ (require_approval) ─► awaiting_approval ─┬─ approve ─► running ─► completed
                                                                └─ reject ──► rejected
-                 any running phase can end in ─► failed
+                 any running phase can end in ─► failed ── resume ─► queued ─► running ─► ...
 ```
 
 - `queued`: accepted, waiting for a free worker.
@@ -51,7 +55,7 @@ queued ─► running ─┬─ (no approval)┘
 - `awaiting_approval`: only when `require_approval` is true. The draft (script, storyboard, title/description) is ready and the job is paused before the paid voiceover and video steps. It stays paused until you call `approve` or `reject`, and survives a server restart.
 - `completed`: finished; output files are available.
 - `rejected`: you rejected the draft. The script and storyboard files remain; voiceover and video were never run.
-- `failed`: see the `error` field. A job also becomes `failed` if the server restarts while it is `queued` or `running`.
+- `failed`: see the `error` field. A job also becomes `failed` if the server restarts while it is `queued` or `running`. A failed job can be [resumed](#post-jobsidresume).
 
 Poll `GET /jobs/{id}` until the status is `completed`, `failed` or `rejected`, or `awaiting_approval` if you asked for approval.
 
@@ -61,19 +65,42 @@ Poll `GET /jobs/{id}` until the status is `completed`, `failed` or `rejected`, o
 
 ```json
 "steps": [
-  { "key": "research",   "label": "Researching the topic",              "status": "done",    "detail": null },
-  { "key": "script",     "label": "Writing the script",                 "status": "running", "detail": null },
-  { "key": "storyboard", "label": "Building the storyboard",            "status": "pending", "detail": null },
-  { "key": "packaging",  "label": "Writing title, description and tags","status": "pending", "detail": null },
-  { "key": "review",     "label": "Waiting for your approval",          "status": "pending", "detail": null },
-  { "key": "voiceover",  "label": "Recording the voiceover",            "status": "pending", "detail": null },
-  { "key": "video",      "label": "Rendering the video",                "status": "pending", "detail": null }
+  { "key": "research",  "label": "Researching the topic", "status": "done",   "detail": null, "attempts": 1,
+    "started_at": "2026-11-21T10:05:01+00:00", "finished_at": "2026-11-21T10:05:40+00:00" },
+  { "key": "script",    "label": "Writing the script",    "status": "failed", "detail": "ValueError: ...", "attempts": 1,
+    "started_at": "2026-11-21T10:05:40+00:00", "finished_at": "2026-11-21T10:05:55+00:00" },
+  { "key": "voiceover", "label": "Recording the voiceover", "status": "pending", "detail": null, "attempts": 0,
+    "started_at": null, "finished_at": null }
 ]
 ```
+(shortened; a job lists every planned step: `research`, `script`, `storyboard`, `packaging`, then `review`, `voiceover`, `video` as applicable.)
 
 - Step `status` is `pending`, `running`, `done`, `skipped` or `failed`.
+- `attempts` counts how many times the step has started, so a resumed step shows 2 or more.
 - `detail` carries extra info, such as `"Scene 3 of 12"` during voiceover and video, or the failure message.
 - The list only contains steps that apply: `review` appears only with `require_approval`, `voiceover` only if `voiceover` is true, and `video` only if `make_video` is true.
+
+## Checkpoints and resume
+
+Each step saves its result when it finishes, so a failure never costs you the steps before it.
+
+- **Draft steps** (`research`, `script`, `storyboard`, `packaging`): the output text is saved to the database the moment the step completes.
+- **Voiceover:** each scene's MP3 is saved as soon as it is made. A retry reuses scenes that already exist, so only the missing ones are billed again.
+- **Video:** each rendered scene clip is kept, and a retry only renders the scenes that are missing before joining them.
+
+`POST /jobs/{id}/resume` on a `failed` job puts the failed (and any interrupted) steps back to `pending` and runs the job again. Steps already `done` are skipped, and later steps receive the saved outputs of earlier ones. For example, if the voiceover fails after the script was written, a resume starts at the voiceover and makes no new Claude calls. If the job had already been approved, it does not ask for approval again.
+
+## Database
+
+Job state lives in a database; generated files stay on disk under `JOBS_DIR`. Tables are created automatically on startup (only missing tables are created; nothing is altered or dropped).
+
+| Table | Holds |
+|---|---|
+| `jobs` | One row per job: id, status, topic, the request as JSON, timestamps, error, `resume_count` |
+| `job_steps` | One row per step: status, detail, `attempts`, start and finish times |
+| `job_artifacts` | The saved output of each draft step (`research`, `script`, `storyboard`, `packaging`) |
+
+`DATABASE_URL` accepts a JDBC SQL Server string, which is converted automatically, e.g. `jdbc:sqlserver://localhost:1433;databaseName=CONTENT_CREATOR;user=admin;password=...;trustServerCertificate=true;`. It requires the Microsoft "ODBC Driver 17 or 18 for SQL Server". Without `DATABASE_URL`, a local SQLite file is used, so the app still runs with no database set up. If the database cannot be reached, the server refuses to start and says why.
 
 ---
 
@@ -87,6 +114,7 @@ Poll `GET /jobs/{id}` until the status is `completed`, `failed` or `rejected`, o
 | `GET` | `/jobs/{id}` | Yes | One job, with its steps and output files |
 | `POST` | `/jobs/{id}/approve` | Yes | Approve a draft; voiceover and video then run |
 | `POST` | `/jobs/{id}/reject` | Yes | Reject a draft; nothing more is spent |
+| `POST` | `/jobs/{id}/resume` | Yes | Resume a failed job from the step that failed |
 | `GET` | `/jobs/{id}/files/{path}` | Yes | Download an output file |
 
 ### `GET /health`
@@ -196,7 +224,10 @@ Returns the job object plus a `files` array. `id` is the 12-character value retu
 | `started_at` | string or null | Set when the job starts running |
 | `finished_at` | string or null | Set on `completed` or `failed` |
 | `error` | string or null | Failure message, for example `TypeError: ...` |
-| `steps` | object[] | Only on `GET /jobs/{id}` and the create/approve/reject responses; see Step-level progress |
+| `resume_count` | integer | How many times the job has been resumed |
+| `resumable` | boolean | Only on `GET /jobs/{id}` and action responses: `true` when the job is `failed` |
+| `resume_from` | string or null | Only on the same responses: key of the step a resume would start from |
+| `steps` | object[] | Only on `GET /jobs/{id}` and the create/approve/reject/resume responses; see Step-level progress |
 | `files` | string[] | Only on `GET /jobs/{id}`; relative paths of output files |
 
 ### `POST /jobs/{id}/approve`
@@ -212,6 +243,14 @@ Approves a job whose status is `awaiting_approval`. Voiceover and video then run
 Rejects a draft. The job becomes `rejected`, the `review` step is marked done with detail `Rejected`, and the remaining steps are `skipped`. The script, storyboard and title/description files are kept. No voiceover or video credits are spent.
 
 **Response `200`:** the full job object. **Errors:** `401`, `404`, `409` (same as `approve`).
+
+### `POST /jobs/{id}/resume`
+
+Resumes a `failed` job. The status becomes `queued` immediately, `error` is cleared, `resume_count` goes up by one, and the job continues from its first unfinished step (see [Checkpoints and resume](#checkpoints-and-resume)). No body is needed.
+
+**Response `200`:** the full job object. **Errors:** `401`; `404` (unknown job); `409` if the job is not `failed`. If it fails again, resume it again.
+
+`GET /jobs/{id}` tells you in advance: it includes `"resumable": true` and `"resume_from": "voiceover"` (the key of the step it would continue from) for failed jobs.
 
 ### `GET /jobs/{id}/files/{path}`
 
@@ -310,7 +349,7 @@ while ($s.status -in "queued","running")
 
 ## Notes
 
-- Jobs run inside the server process. Restarting the server marks `queued` and `running` jobs as `failed`; jobs in `awaiting_approval` are kept and can still be approved afterwards.
+- Jobs run inside the server process. Restarting the server marks `queued` and `running` jobs as `failed` (with their finished steps intact, so they can be resumed); jobs in `awaiting_approval` are kept and can still be approved afterwards.
 - The approval gate sits before the paid voiceover and video steps, but after the Claude calls for the draft, which have already been made.
 - Each job writes to its own folder, `<JOBS_DIR>/<id>/`, so concurrent jobs never overwrite each other.
 - Every job spends Claude usage, and ElevenLabs credits if `voiceover` is on. With the API provider that is billed per token; with the `claude_cli` provider it counts against your Claude plan limits. Set `API_KEY` before exposing the server beyond localhost.

@@ -151,9 +151,15 @@ def assemble_video(
     for index, scene in enumerate(storyboard.scenes, start=1):
         audio = audio_dir / f"scene_{scene.number:02d}.mp3"
         scene_out = work_dir / f"scene_{scene.number:02d}.mp4"
-        render_scene(scene, audio if audio.exists() else None, work_dir, scene_out)
+        if scene_out.exists() and scene_out.stat().st_size > 0:
+            print(f"Reusing rendered scene {scene.number}")  # resume after a failed attempt
+        else:
+            # Render to a temp name and rename, so a crash never leaves a clip that looks finished.
+            partial = scene_out.with_name(f"scene_{scene.number:02d}.part.mp4")
+            render_scene(scene, audio if audio.exists() else None, work_dir, partial)
+            partial.replace(scene_out)
+            print(f"Rendered scene {scene.number}")
         scene_files.append(scene_out)
-        print(f"Rendered scene {scene.number}")
         if on_scene:
             on_scene(index, total)
 

@@ -5,6 +5,14 @@ from crewai.project import CrewBase, agent, crew, task
 from content_creater_flow.llm import build_llm
 from content_creater_flow.models import Storyboard
 
+# Workflow step -> the task that performs it.
+STEP_TASKS = {
+    "research": "research_task",
+    "script": "script_task",
+    "storyboard": "scene_task",
+    "packaging": "packaging_task",
+}
+
 
 @CrewBase
 class ContentCrew:
@@ -71,10 +79,25 @@ class ContentCrew:
 
     @crew
     def crew(self) -> Crew:
-        """Creates the YouTube Content Crew"""
+        """The full crew. The flow uses run_step() instead, so each step can be resumed."""
         return Crew(
             agents=self.agents,
             tasks=self.tasks,
             process=Process.sequential,
             verbose=True,
         )
+
+    def run_step(self, step: str, inputs: dict):
+        """Run one step as its own one-agent crew and return its TaskOutput.
+
+        Earlier steps' outputs come in through `inputs` ({research}, {script}, {storyboard}),
+        so any step can be re-run alone from saved checkpoints.
+        """
+        task = next(t for t in self.crew().tasks if t.name == STEP_TASKS[step])
+        single = Crew(
+            agents=[task.agent],
+            tasks=[task],
+            process=Process.sequential,
+            verbose=True,
+        )
+        return single.kickoff(inputs=inputs).tasks_output[0]

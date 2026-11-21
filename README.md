@@ -15,8 +15,12 @@ uv run serve            # start the API on http://127.0.0.1:8000  (docs at /docs
 
 **LLM:** with no `ANTHROPIC_API_KEY`, the agents use your logged-in
 [Claude Code](https://claude.com/claude-code) CLI (your Claude plan). Set the key to use the API
-instead. Optional keys go in `.env`: `ELEVENLABS_API_KEY` (voiceover), `PEXELS_API_KEY` (stock
-footage), `API_KEY` (protect the API).
+instead. Optional keys go in `.env`: `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` (voiceover),
+`PEXELS_API_KEY` (stock footage), `API_KEY` (protect the API).
+
+**Database:** jobs and workflow state are stored in a database. Set `DATABASE_URL` in `.env` to a
+SQL Server JDBC string (needs the Microsoft ODBC Driver 17/18) or any SQLAlchemy URL; tables are
+created automatically. With no `DATABASE_URL` a local SQLite file is used.
 
 Start a job:
 
@@ -34,6 +38,7 @@ Full endpoint, payload and settings reference: [docs/API.md](docs/API.md).
 | `uv run serve` | Start the REST API |
 | `uv run kickoff` | Run the flow once with default inputs |
 | `uv run run_with_trigger '{"topic": "..."}'` | Run the flow once with a JSON payload |
+| `uv run resume <job_id>` | Continue a failed job from the step that failed |
 | `uv run plot` | Write an HTML diagram of the flow |
 | `uv run pytest` | Run the tests (no LLM or network calls) |
 
@@ -49,10 +54,12 @@ src/content_creater_flow/
 │   ├── security.py       X-API-Key check
 │   ├── jobs.py           job store, runner, approve/reject (no HTTP code)
 │   └── server.py         `serve` entry point (uvicorn)
-├── cli/commands.py     kickoff, plot, run_with_trigger
-├── flows/              the CrewAI Flow: draft, then voiceover and video
+├── cli/commands.py     kickoff, run_with_trigger, resume, plot
+├── jobs/               job lifecycle: create, run, approve, reject, resume (no HTTP)
+├── flows/              the CrewAI Flow; every step is checkpointed
 ├── crews/content_crew/ agents and tasks (config/*.yaml)
 ├── llm/                picks the Anthropic API or the Claude Code CLI
+├── persistence/        database: schema, engine, JDBC URL parsing, repository
 ├── services/           progress tracking, voiceover, video assembly, production
 ├── models/             Scene and Storyboard
 └── tools/              CrewAI tools agents can call (none yet)
@@ -60,15 +67,20 @@ tests/                  pytest suite
 docs/API.md             API reference
 ```
 
-Dependencies point one way: `api` and `cli` call `flows`, which use `crews`, `services` and `llm`;
-nothing in the lower layers imports `api` or `cli`.
+Dependencies point one way: `api` and `cli` call `jobs`, which runs `flows`; flows use `crews`,
+`services`, `llm` and `persistence`. Nothing in the lower layers imports `api` or `cli`.
 
 ## How a job runs
 
-1. `POST /jobs` creates `output/jobs/<id>/` and queues the job.
-2. The flow runs four agents: research, script, storyboard, packaging.
+1. `POST /jobs` saves the job and its steps in the database, creates `output/jobs/<id>/` and queues it.
+2. The flow runs four agents: research, script, storyboard, packaging. Each step's output is saved
+   to the database as soon as it finishes.
 3. With `require_approval`, the job pauses as `awaiting_approval` until you approve or reject it.
 4. Voiceover and video are produced; `GET /jobs/{id}` shows step-by-step progress throughout.
+
+**Resume:** if a step fails (say the voiceover), `POST /jobs/{id}/resume` (or `uv run resume <id>`)
+continues from that step. Finished steps are not repeated, so no Claude or ElevenLabs credits are
+spent twice. See [Checkpoints and resume](docs/API.md#checkpoints-and-resume).
 
 ## Configuration
 

@@ -15,9 +15,12 @@ research_task:
 
 script_task:
   description: >
-    Using the research brief, write the full narration script for a
+    Using the research brief below, write the full narration script for a
     YouTube video about {topic}, about {duration_minutes} minutes long
     (roughly 150 spoken words per minute), for {audience}.
+
+    RESEARCH BRIEF:
+    {research}
 
     Structure:
     - Hook (first 10 seconds): a bold claim, question or story
@@ -34,7 +37,12 @@ script_task:
 
 scene_task:
   description: >
-    Break the script into scenes. For each scene give:
+    Break the script below into scenes.
+
+    SCRIPT:
+    {script}
+
+    For each scene give:
     - scene number
     - the exact narration for that scene
     - on-screen text (max 8 words, or empty)
@@ -46,12 +54,18 @@ scene_task:
   expected_output: >
     A structured storyboard covering the full script.
   agent: scene_director
-  context:
-    - script_task
 
 packaging_task:
   description: >
-    Create the YouTube packaging for the video about {topic}:
+    Create the YouTube packaging for the video about {topic}.
+
+    SCRIPT:
+    {script}
+
+    STORYBOARD (scenes as JSON, use it for chapter timestamps):
+    {storyboard}
+
+    Produce:
     - 5 title options (under 60 characters, honest, curiosity-driven)
     - the best title and why
     - a description: 2-sentence hook, summary, chapters with timestamps
@@ -61,6 +75,3 @@ packaging_task:
   expected_output: >
     A complete YouTube upload package in markdown.
   agent: packager
-  context:
-    - script_task
-    - scene_task

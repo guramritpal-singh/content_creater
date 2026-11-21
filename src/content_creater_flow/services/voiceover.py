@@ -31,5 +31,8 @@ def synthesize(text: str, out_path: Path, voice_id: str | None = None) -> Path:
         )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(response.content)
+    # Write then rename, so an interrupted run never leaves a truncated clip that looks finished.
+    partial = out_path.with_name(out_path.name + ".part")
+    partial.write_bytes(response.content)
+    partial.replace(out_path)
     return out_path

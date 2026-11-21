@@ -1,12 +1,21 @@
-"""Voiceover and video production, run after the draft (and optional approval)."""
+"""Voiceover and video production, run after the draft (and optional approval).
+
+Both steps are resumable: a step already marked done is skipped, and within a step
+scenes whose output file already exists are reused, so a retry after a failure
+continues where it stopped instead of paying for the same work again.
+"""
 
 import os
 from pathlib import Path
 
 from content_creater_flow.models import Storyboard
 from content_creater_flow.services.progress import Progress
-from content_creater_flow.services.voiceover import synthesize
 from content_creater_flow.services.video import assemble_video
+from content_creater_flow.services.voiceover import synthesize
+
+
+def _already_made(path: Path) -> bool:
+    return path.exists() and path.stat().st_size > 0
 
 
 def produce(
@@ -19,7 +28,7 @@ def produce(
     audio_dir = out_dir / "audio"
     scenes = storyboard.scenes
 
-    if voiceover:
+    if voiceover and not progress.is_done("voiceover"):
         if not os.getenv("ELEVENLABS_API_KEY"):
             progress.skip("voiceover", "ELEVENLABS_API_KEY is not set")
         else:
@@ -27,7 +36,8 @@ def produce(
             parts = []
             for i, scene in enumerate(scenes, start=1):
                 path = audio_dir / f"scene_{scene.number:02d}.mp3"
-                synthesize(scene.narration, path)
+                if not _already_made(path):
+                    synthesize(scene.narration, path)
                 parts.append(path)
                 progress.start("voiceover", f"Scene {i} of {len(scenes)}")
             # MP3 frames can be concatenated directly for a full-length narration track.
@@ -36,7 +46,7 @@ def produce(
             )
             progress.done("voiceover")
 
-    if make_video:
+    if make_video and not progress.is_done("video"):
         progress.start("video", f"Scene 0 of {len(scenes)}")
         assemble_video(
             storyboard,
