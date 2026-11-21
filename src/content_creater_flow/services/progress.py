@@ -4,6 +4,8 @@ import json
 import threading
 from pathlib import Path
 
+from content_creater_flow.services.fileutil import atomic_write_text, read_text_retry
+
 STEP_LABELS = {
     "research": "Researching the topic",
     "script": "Writing the script",
@@ -50,14 +52,12 @@ class Progress:
 
     def read(self) -> list[dict]:
         try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
+            return json.loads(read_text_retry(self.path))
         except (OSError, json.JSONDecodeError):
             return []
 
     def _write(self, steps: list[dict]) -> None:
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(steps, indent=2), encoding="utf-8")
-        tmp.replace(self.path)
+        atomic_write_text(self.path, json.dumps(steps, indent=2))
 
     def _set(self, key: str, status: str, detail: str | None) -> None:
         with _lock:

@@ -1,56 +1,77 @@
-# {{crew_name}} Crew
+# Content Creator Flow
 
-Welcome to the {{crew_name}} Crew project, powered by [crewAI](https://crewai.com). This template is designed to help you set up a multi-agent AI system with ease, leveraging the powerful and flexible framework provided by crewAI. Our goal is to enable your agents to collaborate effectively on complex tasks, maximizing their collective intelligence and capabilities.
+Generates YouTube content from a topic: research, script, storyboard, title/description/tags, an
+optional voiceover (ElevenLabs) and an optional rendered video (ffmpeg). Built on
+[CrewAI](https://crewai.com) agents running on Claude, with a REST API and a CLI.
 
-## Installation
+## Quick start
 
-Ensure you have Python >=3.10 <3.14 installed on your system. This project uses [UV](https://docs.astral.sh/uv/) for dependency management and package handling, offering a seamless setup and execution experience.
-
-First, if you haven't already, install uv:
-
-```bash
-pip install uv
-```
-
-Next, navigate to your project directory and install the dependencies:
-
-(Optional) Lock the dependencies and install them by using the CLI command:
-```bash
-crewai install
-```
-
-### Customizing
-
-**Add your `OPENAI_API_KEY` into the `.env` file**
-
-- Modify `src/content_creater_flow/config/agents.yaml` to define your agents
-- Modify `src/content_creater_flow/config/tasks.yaml` to define your tasks
-- Modify `src/content_creater_flow/crew.py` to add your own logic, tools and specific args
-- Modify `src/content_creater_flow/main.py` to add custom inputs for your agents and tasks
-
-## Running the Project
-
-To kickstart your flow and begin execution, run this from the root folder of your project:
+Requires Python 3.10 to 3.13 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-crewai run
+uv sync                 # install dependencies
+uv run serve            # start the API on http://127.0.0.1:8000  (docs at /docs)
 ```
 
-This command initializes the content_creater_flow Flow as defined in your configuration.
+**LLM:** with no `ANTHROPIC_API_KEY`, the agents use your logged-in
+[Claude Code](https://claude.com/claude-code) CLI (your Claude plan). Set the key to use the API
+instead. Optional keys go in `.env`: `ELEVENLABS_API_KEY` (voiceover), `PEXELS_API_KEY` (stock
+footage), `API_KEY` (protect the API).
 
-This example, unmodified, will run a content creation flow on AI Agents and save the output to `output/post.md`.
+Start a job:
 
-## Understanding Your Crew
+```bash
+curl -X POST http://127.0.0.1:8000/jobs -H "Content-Type: application/json" \
+  -d '{"topic": "How RAG works", "duration_minutes": 5, "require_approval": true}'
+```
 
-The content_creater_flow Crew is composed of multiple AI agents, each with unique roles, goals, and tools. These agents collaborate on a series of tasks, defined in `config/tasks.yaml`, leveraging their collective skills to achieve complex objectives. The `config/agents.yaml` file outlines the capabilities and configurations of each agent in your crew.
+Full endpoint, payload and settings reference: [docs/API.md](docs/API.md).
 
-## Support
+## Commands
 
-For support, questions, or feedback regarding the {{crew_name}} Crew or crewAI.
+| Command | What it does |
+|---|---|
+| `uv run serve` | Start the REST API |
+| `uv run kickoff` | Run the flow once with default inputs |
+| `uv run run_with_trigger '{"topic": "..."}'` | Run the flow once with a JSON payload |
+| `uv run plot` | Write an HTML diagram of the flow |
+| `uv run pytest` | Run the tests (no LLM or network calls) |
 
-- Visit our [documentation](https://docs.crewai.com)
-- Reach out to us through our [GitHub repository](https://github.com/joaomdmoura/crewai)
-- [Join our Discord](https://discord.com/invite/X4JWnZnxPb)
-- [Chat with our docs](https://chatg.pt/DWjSBZn)
+## Project layout
 
-Let's create wonders together with the power and simplicity of crewAI.
+```
+src/content_creater_flow/
+├── main.py             shim so `crewai run` finds kickoff()
+├── api/                REST API
+│   ├── app.py            FastAPI app and error handling
+│   ├── routes.py         the endpoints
+│   ├── schemas.py        request payloads
+│   ├── security.py       X-API-Key check
+│   ├── jobs.py           job store, runner, approve/reject (no HTTP code)
+│   └── server.py         `serve` entry point (uvicorn)
+├── cli/commands.py     kickoff, plot, run_with_trigger
+├── flows/              the CrewAI Flow: draft, then voiceover and video
+├── crews/content_crew/ agents and tasks (config/*.yaml)
+├── llm/                picks the Anthropic API or the Claude Code CLI
+├── services/           progress tracking, voiceover, video assembly, production
+├── models/             Scene and Storyboard
+└── tools/              CrewAI tools agents can call (none yet)
+tests/                  pytest suite
+docs/API.md             API reference
+```
+
+Dependencies point one way: `api` and `cli` call `flows`, which use `crews`, `services` and `llm`;
+nothing in the lower layers imports `api` or `cli`.
+
+## How a job runs
+
+1. `POST /jobs` creates `output/jobs/<id>/` and queues the job.
+2. The flow runs four agents: research, script, storyboard, packaging.
+3. With `require_approval`, the job pauses as `awaiting_approval` until you approve or reject it.
+4. Voiceover and video are produced; `GET /jobs/{id}` shows step-by-step progress throughout.
+
+## Configuration
+
+Settings come from environment variables or `.env`; the full table is in
+[docs/API.md](docs/API.md#configuration). Agents and tasks are plain YAML in
+`src/content_creater_flow/crews/content_crew/config/`.

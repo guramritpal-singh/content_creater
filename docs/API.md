@@ -2,7 +2,7 @@
 
 REST API for starting and tracking YouTube content jobs. A job runs the full pipeline: research, script, storyboard, packaging, then optional voiceover and video.
 
-- **Source:** `src/content_creater_flow/api.py`
+- **Source:** `src/content_creater_flow/api/` (`routes.py` endpoints, `jobs.py` job logic, `schemas.py` payloads, `security.py` auth)
 - **Start:** `uv run serve` (default `http://127.0.0.1:8000`)
 - **Interactive docs:** `GET /docs` (Swagger UI) and `GET /openapi.json`
 - **Format:** JSON requests and responses, except file downloads.
@@ -18,10 +18,12 @@ Set in `.env` or the environment.
 | `API_KEY` | _(unset)_ | If set, every endpoint except `/health` requires the `X-API-Key` header |
 | `MAX_CONCURRENT_JOBS` | `1` | Jobs run at once; the rest wait as `queued` |
 | `JOBS_DIR` | `output/jobs` | Where job folders are stored |
-| `ANTHROPIC_API_KEY` | _(required)_ | Claude, used by the agents |
+| `LLM_PROVIDER` | `auto` | `anthropic` (API key) or `claude_cli` (your logged-in Claude Code, no API key). `auto` uses the API when `ANTHROPIC_API_KEY` is set, otherwise the `claude` CLI |
+| `ANTHROPIC_API_KEY` | _(optional)_ | Claude API key. Not needed if you use the `claude_cli` provider |
+| `CLAUDE_CLI_PATH` | _(auto-detected)_ | Full path to the `claude` executable if it is not on `PATH` |
 | `ELEVENLABS_API_KEY` | _(optional)_ | Voiceover; skipped if unset |
 | `PEXELS_API_KEY` | _(optional)_ | Stock footage; plain background if unset |
-| `LLM_MODEL` | `anthropic/claude-sonnet-5-5` | Override the model |
+| `LLM_MODEL` | `anthropic/claude-sonnet-5-5` (API), `sonnet` (CLI) | Override the model. With the CLI provider use an alias such as `sonnet` or `opus`, or a full model name |
 
 ## Authentication
 
@@ -311,5 +313,6 @@ while ($s.status -in "queued","running")
 - Jobs run inside the server process. Restarting the server marks `queued` and `running` jobs as `failed`; jobs in `awaiting_approval` are kept and can still be approved afterwards.
 - The approval gate sits before the paid voiceover and video steps, but after the Claude calls for the draft, which have already been made.
 - Each job writes to its own folder, `<JOBS_DIR>/<id>/`, so concurrent jobs never overwrite each other.
-- Every job spends Anthropic credits, and ElevenLabs credits if `voiceover` is on. Set `API_KEY` before exposing the server beyond localhost.
+- Every job spends Claude usage, and ElevenLabs credits if `voiceover` is on. With the API provider that is billed per token; with the `claude_cli` provider it counts against your Claude plan limits. Set `API_KEY` before exposing the server beyond localhost.
+- The `claude_cli` provider starts one `claude -p` process per LLM call, so it suits personal use on your own machine. A 1-minute video's draft took about 2.5 minutes in testing. For a shared or hosted service, use an Anthropic API key instead.
 - The web app (`content_creator_web`) calls this API from its server side, so the browser never sees `API_KEY`.

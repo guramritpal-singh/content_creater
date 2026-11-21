@@ -4,9 +4,9 @@ import os
 from pathlib import Path
 
 from content_creater_flow.models import Storyboard
-from content_creater_flow.progress import Progress
-from content_creater_flow.tools.elevenlabs_tts import synthesize
-from content_creater_flow.tools.video_assembler import assemble_video
+from content_creater_flow.services.progress import Progress
+from content_creater_flow.services.voiceover import synthesize
+from content_creater_flow.services.video import assemble_video
 
 
 def produce(

@@ -1,21 +1,9 @@
-import os
-
-from crewai import Agent, Crew, LLM, Process, Task
+from crewai import Agent, Crew, Process, Task
 from crewai.agents.agent_builder.base_agent import BaseAgent
 from crewai.project import CrewBase, agent, crew, task
 
+from content_creater_flow.llm import build_llm
 from content_creater_flow.models import Storyboard
-
-
-def build_llm() -> LLM:
-    """Claude by default; set LLM_MODEL (and LLM_BASE_URL/LLM_API_KEY) to use another provider."""
-    return LLM(
-        model=os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5-5"),
-        base_url=os.getenv("LLM_BASE_URL") or None,
-        api_key=os.getenv("LLM_API_KEY") or None,
-        max_tokens=int(os.getenv("LLM_MAX_TOKENS", "4096")),
-        temperature=0.7,
-    )
 
 
 @CrewBase

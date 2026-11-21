@@ -16,15 +16,23 @@ dependencies = [
 ]
 
 [project.scripts]
-serve = "content_creater_flow.api:serve"
-kickoff = "content_creater_flow.main:kickoff"
-run_crew = "content_creater_flow.main:kickoff"
-plot = "content_creater_flow.main:plot"
-run_with_trigger = "content_creater_flow.main:run_with_trigger"
+serve = "content_creater_flow.api.server:serve"
+kickoff = "content_creater_flow.cli.commands:kickoff"
+run_crew = "content_creater_flow.cli.commands:kickoff"
+plot = "content_creater_flow.cli.commands:plot"
+run_with_trigger = "content_creater_flow.cli.commands:run_with_trigger"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.crewai]
 type = "flow"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
