@@ -109,6 +109,7 @@ Job state lives in a database; generated files stay on disk under `JOBS_DIR`. Ta
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/health` | No | Liveness check |
+| `GET` | `/pipeline` | Yes | The pipeline: agents, tasks and every step in order (see [Pipeline overview](#get-pipeline)) |
 | `POST` | `/brief/chat` | Yes | One turn of the chat that builds a job request (see [Brief chat](#post-briefchat)) |
 | `POST` | `/jobs` | Yes | Start a job |
 | `GET` | `/jobs` | Yes | List all jobs, newest first |
@@ -124,6 +125,39 @@ Job state lives in a database; generated files stay on disk under `JOBS_DIR`. Ta
 ```json
 { "status": "ok" }
 ```
+
+### `GET /pipeline`
+
+Describes the pipeline for display (the dashboard's **Pipeline** page): the agents, their tasks and every step in order. It is read from the real config, `crews/content_crew/config/agents.yaml` and `tasks.yaml`, so it always matches what jobs actually run.
+
+**Response `200`** (shortened)
+
+```json
+{
+  "llm": { "provider": "claude_cli", "label": "Claude via your Claude Code login", "model": "sonnet" },
+  "agents": [
+    { "key": "researcher", "role": "YouTube Topic Researcher", "goal": "...", "backstory": "...", "tasks": ["research_task"] }
+  ],
+  "tasks": [
+    { "key": "script_task", "step": "script", "agent": "scriptwriter", "description": "...", "expected_output": "...",
+      "receives_brief": ["topic", "duration_minutes", "audience", "notes"], "receives_steps": ["research"],
+      "produces": "script", "structured_output": false }
+  ],
+  "pipeline": [
+    { "key": "brief", "kind": "input", "label": "Your brief" },
+    { "key": "research", "kind": "agent", "label": "Researching the topic", "agent": "researcher", "task": "research_task" },
+    { "key": "review", "kind": "human", "optional": true },
+    { "key": "voiceover", "kind": "service", "tool": "ElevenLabs", "optional": true, "settings": { "Voice ID": "...", "Model": "...", "API key": "set" } },
+    { "key": "outputs", "kind": "output", "files": ["script.md", "..."] }
+  ]
+}
+```
+
+- `receives_brief` and `receives_steps` are found from the `{placeholders}` in each task's description, so they show exactly what data an agent is given: your brief fields, and the saved output of earlier steps.
+- `pipeline` lists every stage in order, including the ones that are not agents (your approval, ElevenLabs, ffmpeg). `kind` is `input`, `agent`, `human`, `service` or `output`.
+- Service `settings` report configuration (voice, model, whether keys are set) and never include a key.
+
+**Errors:** `401`.
 
 ### `POST /brief/chat`
 
@@ -158,6 +192,7 @@ Talk an idea into a complete job request. A short conversation with Claude fills
 }
 ```
 
+- `brief.notes` is a **compact running context** (at most about 8 short bullets) that the assistant rewrites on every turn from the whole conversation: key message, tone, vocabulary, pacing, points to cover, analogies, things to avoid, call to action. It merges new information into the existing bullets and keeps wording you edited by hand. The writers receive this text and not the chat, so it is exactly what the job will use.
 - `ready` is true only when the topic (3+ characters) and audience are set **and** the user has confirmed the plan. `duration_minutes` is always clamped to 1 to 30.
 - `brief` has the same fields as `POST /jobs`, so it can be sent there directly (an empty `audience` becomes "a general audience").
 - Each turn is one Claude call (about 5 to 10 seconds), using the same provider as the pipeline.

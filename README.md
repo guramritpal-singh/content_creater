@@ -22,6 +22,10 @@ instead. Optional keys go in `.env`: `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_
 SQL Server JDBC string (needs the Microsoft ODBC Driver 17/18) or any SQLAlchemy URL; tables are
 created automatically. With no `DATABASE_URL` a local SQLite file is used.
 
+**See the pipeline:** the dashboard's **Pipeline** page (backed by `GET /pipeline`) shows the agents, each task
+and how data flows from your brief to the finished video. It is read from the YAML config, so edit
+`config/agents.yaml` or `config/tasks.yaml` and the page follows.
+
 **Plan by chatting:** `POST /brief/chat` (used by the dashboard's chat window) turns a rough idea into
 a complete brief through a short conversation with Claude, then you create the job from it.
 

@@ -3,10 +3,14 @@ from fastapi.responses import FileResponse
 
 from content_creater_flow.brief import assistant
 from content_creater_flow.brief.models import ChatRequest, ChatResponse
+from content_creater_flow.crews.content_crew.describe import describe
 from content_creater_flow.jobs import JobRequest, service
 
 # Public: no API key needed.
 health_router = APIRouter()
+
+# Protected: the pipeline: its agents, tasks and how work flows between steps.
+pipeline_router = APIRouter(prefix="/pipeline", tags=["pipeline"])
 
 # Protected: the chat that builds a job request.
 brief_router = APIRouter(prefix="/brief", tags=["brief"])
@@ -18,6 +22,12 @@ jobs_router = APIRouter(prefix="/jobs", tags=["jobs"])
 @health_router.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@pipeline_router.get("")
+def get_pipeline() -> dict:
+    """The pipeline: agents, their tasks and every step in order, read from the crew's config files."""
+    return describe()
 
 
 @brief_router.post("/chat")

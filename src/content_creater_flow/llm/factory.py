@@ -19,6 +19,21 @@ def resolve_provider() -> str:
     return provider
 
 
+def llm_info() -> dict:
+    """Which model the agents use, for display. Never includes keys."""
+    if resolve_provider() == "claude_cli":
+        return {
+            "provider": "claude_cli",
+            "label": "Claude via your Claude Code login",
+            "model": (os.getenv("LLM_MODEL") or "sonnet").removeprefix("anthropic/"),
+        }
+    return {
+        "provider": "anthropic",
+        "label": "Claude via the Anthropic API",
+        "model": os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5-5"),
+    }
+
+
 def build_llm() -> BaseLLM:
     """Claude via API or Claude Code CLI; set LLM_MODEL (and LLM_BASE_URL/LLM_API_KEY) for others."""
     if resolve_provider() == "claude_cli":
