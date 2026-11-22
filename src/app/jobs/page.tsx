@@ -2,16 +2,16 @@ import { Suspense } from "react";
 import BriefChat from "@/components/BriefChat";
 import JobsList from "@/components/JobsList";
 import NewJobForm from "@/components/NewJobForm";
-import { getSettings } from "@/lib/api";
+import { getSettings, listSavedChats } from "@/lib/api";
 import { describeVisuals } from "@/lib/settings";
 
 /** The forms, told what "Pipeline default" currently means. */
 async function Forms() {
-  const { view } = await getSettings();
+  const [{ view }, chats] = await Promise.all([getSettings(), listSavedChats()]);
   const label = view ? describeVisuals(view.visuals) : undefined;
   return (
     <>
-      <BriefChat defaultLabel={label} />
+      <BriefChat defaultLabel={label} initialChats={chats} />
 
       <details className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
@@ -27,7 +27,7 @@ async function Forms() {
 
 export default function JobsPage() {
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto w-full max-w-[1500px] space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Jobs</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">

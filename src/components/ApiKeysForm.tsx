@@ -96,7 +96,7 @@ export default function ApiKeysForm({ view }: { view: CredentialsView }) {
           <code className="font-mono">.env</code> if it is reachable beyond this computer.
         </p>
       )}
-      <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+      <ul className="max-w-3xl divide-y divide-slate-200 dark:divide-slate-800">
         {view.keys.map((row) => (
           <KeyRow key={row.name} row={row} />
         ))}

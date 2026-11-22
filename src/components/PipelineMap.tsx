@@ -216,13 +216,10 @@ const CREW_TEXT = {
 function Connector({ label }: { label?: string }) {
   return (
     <div
-      className="flex items-center gap-2 py-1 pl-6 text-[11px] text-slate-400"
+      className="flex w-24 shrink-0 flex-col items-center justify-center gap-1 self-center px-1 text-center text-[10px] leading-tight text-slate-400"
       aria-hidden="true"
     >
-      <span className="flex flex-col items-center leading-none">
-        <span className="h-3 w-px bg-slate-300 dark:bg-slate-600" />
-        <span>▾</span>
-      </span>
+      <span className="text-lg leading-none">→</span>
       <span>{label}</span>
     </div>
   );
@@ -327,29 +324,32 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
         </span>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
-        {/* The pipeline, top to bottom: two crews with a hand-off between them */}
-        <div aria-label="Pipeline" className="space-y-0">
+      <div className="space-y-6">
+        {/* The pipeline, left to right: two crews with a hand-off between them */}
+        <div aria-label="Pipeline" className="overflow-x-auto pb-3">
+          <div className="flex w-max items-stretch">
           {groups.map((g, gi) => {
             const lastNode = g.nodes[g.nodes.length - 1];
             const connector =
               gi < groups.length - 1 ? <Connector label={FLOWS[lastNode.key]} /> : null;
 
             const card = (n: PipelineNode) => (
-              <NodeCard
-                node={n}
-                number={numbers.get(n.key)}
-                active={n.key === selected}
-                onSelect={() => setSelected(n.key)}
-                roleText={who(n, agents)}
-                reads={n.task ? (tasks.get(n.task)?.receives_steps ?? []) : []}
-              />
+              <div className="w-44 shrink-0">
+                <NodeCard
+                  node={n}
+                  number={numbers.get(n.key)}
+                  active={n.key === selected}
+                  onSelect={() => setSelected(n.key)}
+                  roleText={who(n, agents)}
+                  reads={n.task ? (tasks.get(n.task)?.receives_steps ?? []) : []}
+                />
+              </div>
             );
 
             if (!g.crewKind) {
               return (
                 <Fragment key={g.id}>
-                  {card(g.nodes[0])}
+                  <div className="flex items-center">{card(g.nodes[0])}</div>
                   {connector}
                 </Fragment>
               );
@@ -364,7 +364,8 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
                   }
                   className="rounded-xl border border-slate-200 bg-slate-100/70 p-3 dark:border-slate-800 dark:bg-slate-900/50"
                 >
-                  <header className="mb-3 space-y-1.5">
+                  {/* w-0 min-w-full: the header is as wide as the cards below it, never wider */}
+                  <header className="mb-3 w-0 min-w-full space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <Tag className="bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900">
                         {g.crewKind === "agent" ? `CREW ${g.crewNumber}` : "CODE"}
@@ -378,21 +379,10 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{text.subtitle}</p>
-                    <ul className="flex flex-wrap gap-1.5" aria-label="Members">
-                      {g.nodes.map((n) => (
-                        <li
-                          key={n.key}
-                          className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] dark:border-slate-600 dark:bg-slate-900"
-                        >
-                          <span aria-hidden="true">{ICONS[n.key]} </span>
-                          {who(n, agents)}
-                        </li>
-                      ))}
-                    </ul>
                   </header>
-                  <ol className="space-y-0">
+                  <ol className="flex items-stretch">
                     {g.nodes.map((n, i) => (
-                      <li key={n.key}>
+                      <li key={n.key} className="flex items-stretch">
                         {card(n)}
                         {i < g.nodes.length - 1 && <Connector label={FLOWS[n.key]} />}
                       </li>
@@ -403,12 +393,18 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
               </Fragment>
             );
           })}
+          </div>
         </div>
 
-        {/* Details of the selected step */}
+        {/* A dotted line between the workflow and the details of the selected step */}
+        <div
+          role="separator"
+          className="border-t-2 border-dotted border-slate-300 dark:border-slate-600"
+        />
+
         <article
           aria-label="Step details"
-          className="space-y-5 rounded-lg border border-slate-200 bg-white p-5 lg:sticky lg:top-4 dark:border-slate-800 dark:bg-slate-900"
+          className="max-w-6xl space-y-5 rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
         >
           <header className="flex flex-wrap items-center gap-3">
             <span className="text-3xl" aria-hidden="true">

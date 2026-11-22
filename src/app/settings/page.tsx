@@ -63,7 +63,7 @@ async function Loader() {
 
 export default function SettingsPage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto w-full max-w-[1500px] space-y-4">
       <h1 className="text-2xl font-semibold">Settings</h1>
       <Suspense fallback={<p className="text-sm text-slate-500">Loading settings…</p>}>
         <Loader />

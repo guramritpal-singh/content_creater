@@ -61,6 +61,32 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
           </details>
         )}
 
+        {job.request.conversation && job.request.conversation.length > 0 && (
+          <details className="rounded-md border border-slate-200 text-sm dark:border-slate-700">
+            <summary className="cursor-pointer px-3 py-2 font-medium">
+              Planning chat for this video
+              <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
+                {job.request.conversation.length} messages
+              </span>
+            </summary>
+            <ul className="space-y-2 border-t border-slate-200 px-3 py-3 dark:border-slate-700">
+              {job.request.conversation.map((m, i) => (
+                <li key={i} className={m.role === "user" ? "flex justify-end" : "flex"}>
+                  <span
+                    className={`max-w-[85%] rounded-2xl px-3 py-1.5 whitespace-pre-wrap ${
+                      m.role === "user"
+                        ? "bg-red-600 text-white"
+                        : "bg-slate-100 dark:bg-slate-800"
+                    }`}
+                  >
+                    {m.content}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
         {(job.status === "queued" || job.status === "running") && <StopButton job={job} />}
 
         {job.status === "cancelled" && (

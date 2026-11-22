@@ -63,7 +63,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block text-sm">
+    <label className="block max-w-2xl text-sm">
       <span className="mb-1 block font-medium">{label}</span>
       {children}
       {hint && <span className={`block ${HINT}`}>{hint}</span>}
@@ -118,7 +118,7 @@ export default function VisualsSettingsForm({ view }: { view: SettingsView }) {
               {g.title}
               <span className="ml-2 font-normal tracking-normal normal-case">{g.note}</span>
             </h3>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {MODES.filter((m) => g.modes.includes(m.value)).map((m) => (
             <label
               key={m.value}

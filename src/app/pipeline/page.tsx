@@ -36,7 +36,7 @@ async function PipelineLoader() {
 
 export default function PipelinePage() {
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto w-full max-w-[1500px] space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Pipeline</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">

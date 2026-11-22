@@ -108,7 +108,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </Suspense>
         </aside>
 
-        <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-6 dark:bg-slate-950">
+        <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-6 lg:px-12 lg:py-8 dark:bg-slate-950">
           {children}
         </main>
       </div>

@@ -32,6 +32,8 @@ export interface JobRequest {
   /** Pause after the voiceover so you can listen first. Missing on older jobs. */
   require_video_approval?: boolean;
   visuals?: "default" | "plain" | "stock" | "own" | "ai_image" | "ai_video";
+  /** The planning chat the job was created from (only for jobs made through the chat). */
+  conversation?: { role: "user" | "assistant"; content: string }[];
 }
 
 export interface Job {
@@ -292,3 +294,47 @@ async function credentialsCall(
 export const getCredentials = () => credentialsCall("GET");
 export const saveCredential = (name: string, value: string) => credentialsCall("PUT", name, value);
 export const deleteCredential = (name: string) => credentialsCall("DELETE", name);
+
+// ---- Saved planning chats -------------------------------------------------------------------
+
+import type { ChatSummary, SavedChat } from "@/lib/chats";
+
+async function chatsFetch(path: string, init?: RequestInit): Promise<Response | null> {
+  try {
+    return await fetch(`${API_BASE_URL}/chats${path}`, {
+      ...init,
+      headers: apiHeaders(init?.body ? { "Content-Type": "application/json" } : {}),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function listSavedChats(): Promise<ChatSummary[]> {
+  const res = await chatsFetch("");
+  return res?.ok ? ((await res.json()) as ChatSummary[]) : [];
+}
+
+export async function getSavedChat(id: string): Promise<SavedChat | null> {
+  const res = await chatsFetch(`/${encodeURIComponent(id)}`);
+  return res?.ok ? ((await res.json()) as SavedChat) : null;
+}
+
+/** Creates the chat when `id` is null, otherwise updates it. Null if the API could not save it. */
+export async function saveChat(
+  id: string | null,
+  body: { messages: ChatMessage[]; brief: Brief; ready: boolean; job_id?: string },
+): Promise<SavedChat | null> {
+  const res = await chatsFetch(id ? `/${encodeURIComponent(id)}` : "", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(body),
+  });
+  if (res?.status === 404 && id) return saveChat(null, body); // it was deleted elsewhere: start it again
+  return res?.ok ? ((await res.json()) as SavedChat) : null;
+}
+
+export async function deleteSavedChat(id: string): Promise<void> {
+  await chatsFetch(`/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
