@@ -48,7 +48,7 @@ def test_a_step_only_receives_outputs_of_earlier_steps(overview):
 def test_pipeline_matches_the_steps_jobs_actually_run(overview):
     keys = [n["key"] for n in overview["pipeline"]]
     assert keys[0] == "brief" and keys[-1] == "outputs"
-    assert keys[1:-1] == plan_steps(True, True, True)
+    assert keys[1:-1] == plan_steps(True, True, True, True)
     kinds = {n["key"]: n["kind"] for n in overview["pipeline"]}
     assert kinds["research"] == kinds["packaging"] == "agent"
     assert kinds["review"] == "human" and kinds["voiceover"] == kinds["video"] == "service"

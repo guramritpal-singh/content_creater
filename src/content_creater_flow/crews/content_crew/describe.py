@@ -138,7 +138,7 @@ def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
         }
     ]
 
-    for key in plan_steps(True, True, True):
+    for key in plan_steps(True, True, True, True):
         node = {"key": key, "label": STEP_LABELS[key], "optional": False}
         if key in task_for:
             task = task_for[key]
@@ -151,6 +151,16 @@ def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
                     "Optional gate (the 'ask for my approval' option). The job pauses with the "
                     "script, storyboard and title ready to read. Approve to continue, or reject "
                     "to stop before any voiceover or video work is paid for."
+                ),
+            )
+        elif key == "audio_review":
+            node.update(
+                kind="human",
+                optional=True,
+                summary=(
+                    "Optional gate (the 'ask before rendering the video' option). The job pauses "
+                    "once the voiceover is done so you can listen. Approve to render the video, or "
+                    "finish with audio only: you keep the audio and the video step is skipped."
                 ),
             )
         elif key == "voiceover":

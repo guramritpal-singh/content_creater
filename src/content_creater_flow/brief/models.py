@@ -13,6 +13,7 @@ class Brief(BaseModel):
     voiceover: bool = True
     make_video: bool = True
     require_approval: bool = True
+    require_video_approval: bool = True
 
     @field_validator("duration_minutes", mode="before")
     @classmethod

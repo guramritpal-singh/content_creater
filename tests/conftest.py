@@ -6,10 +6,10 @@ from fastapi.testclient import TestClient
 
 from content_creater_flow.api.app import create_app
 from content_creater_flow.crews.content_crew.content_crew import ContentCrew
-from content_creater_flow.flows import content_flow
 from content_creater_flow.jobs import service
 from content_creater_flow.models import Scene, Storyboard
 from content_creater_flow.persistence import engine
+from content_creater_flow.services import production
 
 STORYBOARD = Storyboard(
     scenes=[Scene(number=1, narration="n", visual_direction="v", duration_seconds=3)]
@@ -17,18 +17,21 @@ STORYBOARD = Storyboard(
 
 
 class Fakes:
-    """Stands in for the LLM crew and for voiceover/video, and records what ran.
+    """Stands in for the paid calls (Claude, ElevenLabs, ffmpeg) and records what ran.
 
-    The real ContentFlow, job service and database all run; only the paid calls are faked.
-    Set `fail_steps` / `fail_produce` to make them raise, and clear them to let a resume succeed.
+    The real ContentFlow, job service, production logic (including the approval pauses) and
+    database all run. Set `fail_steps` / `fail_produce` to make a call raise, and clear them to let
+    a resume succeed.
     """
 
     def __init__(self) -> None:
         self.crew_calls: list[str] = []
         self.crew_inputs: dict[str, dict] = {}
-        self.produce_calls = 0
+        self.synth_calls: list[str] = []  # narration text sent to the voice service
+        self.video_calls = 0
         self.fail_steps: set[str] = set()
-        self.fail_produce = False
+        self.fail_produce = False  # makes the voice service fail
+        self.fail_video = False  # makes the video render fail
         self.no_storyboard = False
 
     def run_step(self, step: str, inputs: dict):
@@ -40,27 +43,35 @@ class Fakes:
             return SimpleNamespace(raw="", pydantic=None if self.no_storyboard else STORYBOARD)
         return SimpleNamespace(raw=f"{step} output for {inputs['topic']}", pydantic=None)
 
-    def produce(self, out, storyboard, voiceover, make_video, progress):
-        self.produce_calls += 1
-        if voiceover and not progress.is_done("voiceover"):
-            progress.start("voiceover")
-            if self.fail_produce:
-                raise RuntimeError("elevenlabs down")
-            (out / "audio").mkdir(exist_ok=True)
-            (out / "audio" / "narration.mp3").write_bytes(b"x")
-            progress.done("voiceover")
-        if make_video and not progress.is_done("video"):
-            progress.start("video")
-            (out / "video").mkdir(exist_ok=True)
-            (out / "video" / "final.mp4").write_bytes(b"x")
-            progress.done("video")
+    def synthesize(self, text, path, voice_id=None, settings=None):
+        if self.fail_produce:
+            raise RuntimeError("elevenlabs down")
+        self.synth_calls.append(text)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"mp3")
+        return path
+
+    def assemble_video(self, storyboard, audio_dir, out_dir, on_scene=None, settings=None):
+        if self.fail_video:
+            raise RuntimeError("ffmpeg down")
+        self.video_calls += 1
+        out_dir.mkdir(parents=True, exist_ok=True)
+        final = out_dir / "final.mp4"
+        final.write_bytes(b"mp4")
+        total = len(storyboard.scenes)
+        for i in range(1, total + 1):
+            if on_scene:
+                on_scene(i, total)
+        return final
 
 
 @pytest.fixture
 def fakes(monkeypatch) -> Fakes:
     fake = Fakes()
     monkeypatch.setattr(ContentCrew, "run_step", fake.run_step)
-    monkeypatch.setattr(content_flow, "produce", fake.produce)
+    monkeypatch.setattr(production, "synthesize", fake.synthesize)
+    monkeypatch.setattr(production, "assemble_video", fake.assemble_video)
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")  # so the voiceover step is not skipped
     return fake
 
 

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from content_creater_flow.brief import assistant
@@ -56,6 +56,16 @@ def get_job(job_id: str) -> dict:
     return service.get_job(job_id)
 
 
+@jobs_router.get("/{job_id}/logs")
+def get_logs(
+    job_id: str,
+    offset: int = Query(0, ge=0, description="Byte position to continue from (a previous next_offset)"),
+    tail: int | None = Query(None, ge=1, le=5000, description="Return only the last N lines"),
+) -> dict:
+    """The job's log. Poll with the returned `next_offset` to follow a running job."""
+    return service.read_logs(job_id, offset, tail)
+
+
 @jobs_router.post("/{job_id}/approve")
 def approve_job(job_id: str) -> dict:
     return service.approve_job(job_id)
@@ -64,6 +74,12 @@ def approve_job(job_id: str) -> dict:
 @jobs_router.post("/{job_id}/reject")
 def reject_job(job_id: str) -> dict:
     return service.reject_job(job_id)
+
+
+@jobs_router.post("/{job_id}/finish")
+def finish_job(job_id: str) -> dict:
+    """At the audio review, stop with just the audio: the video is skipped and the job completes."""
+    return service.finish_job(job_id)
 
 
 @jobs_router.post("/{job_id}/resume")

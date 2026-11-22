@@ -1,22 +1,25 @@
-"""Job lifecycle: create, run, approve, reject, resume. Independent of HTTP and the CLI.
+"""Job lifecycle: create, run, approve, reject, finish with audio only, resume. Independent of HTTP and the CLI.
 
 State lives in the database (see persistence/). Generated files live in <JOBS_DIR>/<id>/.
 """
 
+import logging
 import os
-import traceback
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from content_creater_flow import logs
 from content_creater_flow.flows import ContentFlow
 from content_creater_flow.jobs.models import JobRequest
 from content_creater_flow.persistence import repository
 from content_creater_flow.persistence.schema import jobs as jobs_table
-from content_creater_flow.services.progress import Progress, labelled_steps, plan_steps
+from content_creater_flow.services.progress import GATES, Progress, labelled_steps, plan_steps
 
 JOBS_DIR = Path(os.getenv("JOBS_DIR", "output/jobs")).resolve()
 EXECUTOR = ThreadPoolExecutor(max_workers=int(os.getenv("MAX_CONCURRENT_JOBS", "1")))
+log = logging.getLogger(__name__)
 
 
 class JobNotFound(Exception):
@@ -33,6 +36,14 @@ def job_dir(job_id: str) -> Path:
     return JOBS_DIR / job_id
 
 
+logs.set_job_dir_resolver(job_dir)  # job.log files live in each job's folder
+
+
+def _jlog(job_id: str) -> logging.LoggerAdapter:
+    """Logger for API-side actions on a job, which run outside the job's own thread."""
+    return logs.job_logger(job_id, __name__)
+
+
 def _require(job_id: str) -> dict:
     job = repository.get_job(job_id) if job_id.isalnum() else None
     if job is None:
@@ -40,11 +51,9 @@ def _require(job_id: str) -> dict:
     return job
 
 
-def needs_approval(request: dict) -> bool:
-    return bool(
-        request.get("require_approval")
-        and (request.get("voiceover") or request.get("make_video"))
-    )
+def _waiting_gate(steps: list[dict]) -> str | None:
+    """The approval step a job is currently paused at, if any: 'review' or 'audio_review'."""
+    return next((s["key"] for s in steps if s["key"] in GATES and s["status"] == "running"), None)
 
 
 def _resume_from(steps: list[dict]) -> str | None:
@@ -75,6 +84,12 @@ def resolve_file(job_id: str, file_path: str) -> Path | None:
     return target
 
 
+def read_logs(job_id: str, offset: int = 0, tail: int | None = None) -> dict:
+    """A job's log, in complete lines. Use `next_offset` to follow a running job."""
+    _require(job_id)
+    return {"job_id": job_id, **logs.read_log(job_dir(job_id) / logs.LOG_FILE_NAME, offset, tail)}
+
+
 def list_jobs() -> list[dict]:
     return repository.list_jobs()
 
@@ -85,6 +100,7 @@ def get_job(job_id: str) -> dict:
     steps = repository.get_steps(job_id)
     job["steps"] = steps
     job["files"] = list_files(job_id)
+    job["awaiting_step"] = _waiting_gate(steps) if job["status"] == "awaiting_approval" else None
     job["resumable"] = job["status"] == "failed"
     job["resume_from"] = _resume_from(steps) if job["status"] == "failed" else None
     return job
@@ -93,21 +109,36 @@ def get_job(job_id: str) -> dict:
 def create_job(request: JobRequest, start: bool = True) -> dict:
     job_id = uuid.uuid4().hex[:12]
     steps = labelled_steps(
-        plan_steps(request.voiceover, request.make_video, request.require_approval)
+        plan_steps(
+            request.voiceover,
+            request.make_video,
+            request.require_approval,
+            request.require_video_approval,
+        )
     )
     repository.create_job(job_id, request.model_dump(), steps)
     job_dir(job_id).mkdir(parents=True, exist_ok=True)
+    _jlog(job_id).info(
+        "Job created: topic=%r audience=%r length=%s min, voiceover=%s video=%s, draft approval=%s, "
+        "audio approval=%s, notes=%d chars; steps: %s",
+        request.topic, request.audience, request.duration_minutes, request.voiceover,
+        request.make_video, request.require_approval, request.require_video_approval,
+        len(request.notes), " > ".join(key for key, _ in steps),
+    )
     if start:
         EXECUTOR.submit(run_job, job_id)
     return get_job(job_id)
 
 
 def approve_job(job_id: str) -> dict:
-    """Approve a draft; voiceover and video then run in the background."""
+    """Approve whatever the job is waiting on: the draft (voiceover and video then run) or the
+    audio (the video then renders)."""
     _require(job_id)
+    gate = _waiting_gate(repository.get_steps(job_id))
     if not repository.transition(job_id, {"awaiting_approval"}, "queued"):
         raise InvalidJobState(f"Job is {_require(job_id)['status']}, not awaiting_approval")
-    Progress(job_id).done("review", "Approved")
+    Progress(job_id).done(gate or "review", "Approved")
+    _jlog(job_id).info("Approved at the %s pause; continuing", gate or "review")
     EXECUTOR.submit(run_job, job_id)
     return get_job(job_id)
 
@@ -115,6 +146,10 @@ def approve_job(job_id: str) -> dict:
 def reject_job(job_id: str) -> dict:
     """Reject a draft; no voiceover or video credits are spent."""
     _require(job_id)
+    if _waiting_gate(repository.get_steps(job_id)) == "audio_review":
+        raise InvalidJobState(
+            "The audio is ready: approve to render the video, or finish with audio only"
+        )
     if not repository.transition(
         job_id, {"awaiting_approval"}, "rejected", finished_at=repository.utcnow()
     ):
@@ -122,6 +157,25 @@ def reject_job(job_id: str) -> dict:
     progress = Progress(job_id)
     progress.done("review", "Rejected")
     progress.skip_pending("Skipped because the draft was rejected")
+    _jlog(job_id).info("Draft rejected; the job stops here and nothing more is spent")
+    return get_job(job_id)
+
+
+def finish_job(job_id: str) -> dict:
+    """At the audio review: keep the audio, skip the video and complete the job."""
+    _require(job_id)
+    if _waiting_gate(repository.get_steps(job_id)) != "audio_review":
+        raise InvalidJobState(
+            f"Job is {_require(job_id)['status']}, not waiting at the audio review"
+        )
+    if not repository.transition(
+        job_id, {"awaiting_approval"}, "completed", error=None, finished_at=repository.utcnow()
+    ):
+        raise InvalidJobState(f"Job is {_require(job_id)['status']}, not awaiting_approval")
+    progress = Progress(job_id)
+    progress.done("audio_review", "You chose audio only")
+    progress.skip("video", "Skipped because you chose audio only")
+    _jlog(job_id).info("Finished with audio only; the video step is skipped")
     return get_job(job_id)
 
 
@@ -138,9 +192,14 @@ def resume_job(job_id: str, start: bool = True) -> dict:
     ):
         raise InvalidJobState(f"Job is {_require(job_id)['status']}, only failed jobs can be resumed")
     repository.reset_unfinished_steps(job_id)
+    resumed = get_job(job_id)
+    _jlog(job_id).info(
+        "Resume requested (resume #%s); continuing from step %s",
+        resumed["resume_count"], _resume_from(resumed["steps"]),
+    )
     if start:
         EXECUTOR.submit(run_job, job_id)
-    return get_job(job_id)
+    return resumed
 
 
 def mark_interrupted_jobs() -> int:
@@ -154,24 +213,29 @@ def run_job(job_id: str) -> None:
     if job is None:
         return
     repository.mark_running(job_id)
-    try:
-        payload = {**job["request"], "job_id": job_id, "output_dir": str(job_dir(job_id))}
-        ContentFlow().kickoff({"crewai_trigger_payload": payload})
+    # Every log line from here on, in any module or thread the job uses, belongs to this job.
+    with logs.job_context(job_id):
+        started = time.monotonic()
+        log.info("Job started (attempt %s)", job["resume_count"] + 1)
+        try:
+            payload = {**job["request"], "job_id": job_id, "output_dir": str(job_dir(job_id))}
+            ContentFlow().kickoff({"crewai_trigger_payload": payload})
 
-        progress = Progress(job_id)
-        if needs_approval(job["request"]) and not progress.is_done("review"):
-            if repository.get_artifact(job_id, "storyboard") is None:
-                raise RuntimeError("No storyboard was generated, so there is nothing to approve")
-            progress.start("review")
-            repository.update_job(job_id, status="awaiting_approval", error=None)
-        else:
+            gate = _waiting_gate(repository.get_steps(job_id))
+            if gate:
+                if gate == "review" and repository.get_artifact(job_id, "storyboard") is None:
+                    raise RuntimeError("No storyboard was generated, so there is nothing to approve")
+                repository.update_job(job_id, status="awaiting_approval", error=None)
+                log.info("Paused for your approval at the %s step (%.1fs this run)", gate, time.monotonic() - started)
+            else:
+                repository.update_job(
+                    job_id, status="completed", error=None, finished_at=repository.utcnow()
+                )
+                log.info("Job completed (%.1fs this run)", time.monotonic() - started)
+        except Exception as exc:  # noqa: BLE001 - report any failure on the job
+            message = f"{type(exc).__name__}: {exc}"
+            log.exception("Job failed after %.1fs: %s", time.monotonic() - started, message)
+            Progress(job_id).fail_running(message)
             repository.update_job(
-                job_id, status="completed", error=None, finished_at=repository.utcnow()
+                job_id, status="failed", error=message, finished_at=repository.utcnow()
             )
-    except Exception as exc:  # noqa: BLE001 - report any failure on the job
-        traceback.print_exc()
-        message = f"{type(exc).__name__}: {exc}"
-        Progress(job_id).fail_running(message)
-        repository.update_job(
-            job_id, status="failed", error=message, finished_at=repository.utcnow()
-        )

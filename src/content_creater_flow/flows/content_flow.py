@@ -5,6 +5,8 @@ the same job skips steps already done and continues from the first unfinished on
 is how a job resumes after a failure (for example in the voiceover step).
 """
 
+import logging
+import time
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -16,6 +18,8 @@ from content_creater_flow.models import Storyboard
 from content_creater_flow.persistence import repository
 from content_creater_flow.services.production import produce
 from content_creater_flow.services.progress import Progress
+
+log = logging.getLogger(__name__)
 
 # Checkpointed step -> the ContentState field that holds its output.
 STEP_FIELDS = {
@@ -60,7 +64,11 @@ class ContentFlow(Flow[ContentState]):
             s.voiceover or s.make_video
         )
         self._load_checkpoints()
-        print(f"Job {s.job_id}: {s.topic} | audience: {s.audience} | {s.duration_minutes} min")
+        restored = [key for key in STEP_FIELDS if repository.get_artifact(s.job_id, key) is not None]
+        log.info(
+            "Workflow planned: %r for %r, %s min; checkpoints already saved: %s",
+            s.topic, s.audience, s.duration_minutes, ", ".join(restored) or "none",
+        )
 
     @listen(plan_content)
     def research_step(self):
@@ -88,16 +96,17 @@ class ContentFlow(Flow[ContentState]):
             (out / "storyboard.json").write_text(
                 self.state.storyboard.model_dump_json(indent=2), encoding="utf-8"
             )
-        print(f"Saved script, storyboard and YouTube package to {out}/")
+        log.info("Saved script.md, storyboard.json and youtube_package.md")
 
     @listen(save_content)
     def produce_media(self):
         progress = Progress(self.state.job_id)
         if self.state.require_approval and not progress.is_done("review"):
-            print("Waiting for approval before voiceover and video")
+            log.info("Draft is ready; waiting for your approval before voiceover and video")
+            progress.start("review")  # the job runner sees a waiting gate and pauses the job
             return
         if not self.state.storyboard:
-            print("No storyboard, skipping voiceover and video")
+            log.warning("No storyboard, skipping voiceover and video")
             return
         produce(
             Path(self.state.output_dir),
@@ -139,12 +148,18 @@ class ContentFlow(Flow[ContentState]):
 
     def _crew_step(self, key: str) -> None:
         if self._is_done(key):
-            print(f"Skipping {key}: already done in an earlier attempt")
+            log.info("%s: skipped, already done in an earlier attempt (saved checkpoint)", key)
             return
 
         progress = Progress(self.state.job_id)
         progress.start(key)
-        output = ContentCrew().run_step(key, self._crew_inputs())
+        inputs = self._crew_inputs()
+        log.info(
+            "%s: asking the %s agent (inputs: %s)",
+            key, key, ", ".join(f"{k}={len(str(v))} chars" for k, v in inputs.items() if k in STEP_FIELDS.values() or k == "notes"),
+        )
+        started = time.monotonic()
+        output = ContentCrew().run_step(key, inputs)
 
         if key == "storyboard":
             if output.pydantic is None:
@@ -156,4 +171,5 @@ class ContentFlow(Flow[ContentState]):
             setattr(self.state, STEP_FIELDS[key], value)
 
         repository.save_artifact(self.state.job_id, key, value)
+        log.info("%s: agent answered with %d chars in %.1fs; saved as a checkpoint", key, len(value), time.monotonic() - started)
         progress.done(key)

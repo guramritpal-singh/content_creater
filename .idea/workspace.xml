@@ -4,25 +4,33 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="fa7a592c-3ac5-4b22-9c87-ed49ee97b67b" name="Changes" comment="inital commit">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/content_creator_flow.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/content_creator_flow.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/AGENTS.md" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/Description.md" beforeDir="false" />
+    <list default="true" id="fa7a592c-3ac5-4b22-9c87-ed49ee97b67b" name="Changes" comment="Packaging changes">
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/logs/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/logs/context.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/logs/reader.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/logs/setup.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_audio_gate.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_logging.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/docs/API.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/API.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/LLM_response.md" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/post.md" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/content_crew.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/content_crew.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/models.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/production.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/progress.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/tools/elevenlabs_tts.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/tools/video_assembler.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/api/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/api/routes.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/brief/assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/brief/assistant.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/brief/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/brief/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/cli/commands.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/cli/commands.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/describe.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/describe.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/flows/content_flow.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/flows/content_flow.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/jobs/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/jobs/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/jobs/service.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/jobs/service.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/llm/claude_cli.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/llm/claude_cli.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/persistence/repository.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/persistence/repository.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/services/production.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/services/production.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/services/progress.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/services/progress.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/services/video.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/services/video.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/services/voiceover.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/services/voiceover.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/conftest.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/conftest.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_api.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_pipeline_overview.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_pipeline_overview.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -117,11 +125,46 @@
       <option name="project" value="LOCAL" />
       <updated>1782792180128</updated>
     </task>
-    <option name="localTasksCounter" value="2" />
+    <task id="LOCAL-00002" summary="database integration">
+      <option name="closed" value="true" />
+      <created>1795297203007</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1795297203007</updated>
+    </task>
+    <task id="LOCAL-00003" summary="major changes">
+      <option name="closed" value="true" />
+      <created>1795311266471</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1795311266471</updated>
+    </task>
+    <task id="LOCAL-00004" summary="major changes">
+      <option name="closed" value="true" />
+      <created>1795315169698</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1795315169698</updated>
+    </task>
+    <task id="LOCAL-00005" summary="Packaging changes">
+      <option name="closed" value="true" />
+      <created>1795316306429</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1795316306429</updated>
+    </task>
+    <option name="localTasksCounter" value="6" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="inital commit" />
-    <option name="LAST_COMMIT_MESSAGE" value="inital commit" />
+    <MESSAGE value="database integration" />
+    <MESSAGE value="major changes" />
+    <MESSAGE value="Packaging changes" />
+    <option name="LAST_COMMIT_MESSAGE" value="Packaging changes" />
   </component>
 </project>

@@ -5,6 +5,7 @@ scenes whose output file already exists are reused, so a retry after a failure
 continues where it stopped instead of paying for the same work again.
 """
 
+import logging
 import os
 from pathlib import Path
 
@@ -13,6 +14,9 @@ from content_creater_flow.models import Storyboard
 from content_creater_flow.services.progress import Progress
 from content_creater_flow.services.video import assemble_video
 from content_creater_flow.services.voiceover import synthesize
+
+
+log = logging.getLogger(__name__)
 
 
 def _already_made(path: Path) -> bool:
@@ -39,15 +43,25 @@ def produce(
                 break
         raise
 
+    log.info(
+        "Production settings: video %sx%s at %s fps, voice %s",
+        settings.video.width, settings.video.height, settings.video.fps,
+        settings.voiceover.voice_id or os.getenv("ELEVENLABS_VOICE_ID") or "default",
+    )
+
     if voiceover and not progress.is_done("voiceover"):
         if not os.getenv("ELEVENLABS_API_KEY"):
+            log.warning("ELEVENLABS_API_KEY is not set, so the voiceover is skipped")
             progress.skip("voiceover", "ELEVENLABS_API_KEY is not set")
         else:
             progress.start("voiceover", f"Scene 0 of {len(scenes)}")
             parts = []
             for i, scene in enumerate(scenes, start=1):
                 path = audio_dir / f"scene_{scene.number:02d}.mp3"
-                if not _already_made(path):
+                if _already_made(path):
+                    log.info("Voiceover scene %s of %s: reusing the clip from an earlier attempt", i, len(scenes))
+                else:
+                    log.info("Voiceover scene %s of %s: %d chars of narration", i, len(scenes), len(scene.narration))
                     synthesize(scene.narration, path, settings=settings)
                 parts.append(path)
                 progress.start("voiceover", f"Scene {i} of {len(scenes)}")
@@ -55,9 +69,22 @@ def produce(
             (audio_dir / "narration.mp3").write_bytes(
                 b"".join(p.read_bytes() for p in parts)
             )
+            log.info("Voiceover finished: %d scenes joined into narration.mp3", len(scenes))
             progress.done("voiceover")
 
     if make_video and not progress.is_done("video"):
+        # The audio review, if the job has one, is a pause between the audio and the video. Once it
+        # is approved its status is done and we go straight on to the video.
+        if progress.status("audio_review") == "pending":
+            if progress.status("voiceover") == "skipped":
+                log.info("No audio was made, so there is nothing to review; going on to the video")
+                progress.skip("audio_review", "There is no audio to review")
+            else:
+                log.info("Voiceover is ready; waiting for your approval before rendering the video")
+                progress.start("audio_review")  # the job runner sees a waiting gate and pauses
+                return
+
+        log.info("Rendering the video: %d scenes", len(scenes))
         progress.start("video", f"Scene 0 of {len(scenes)}")
         assemble_video(
             storyboard,
@@ -66,4 +93,5 @@ def produce(
             on_scene=lambda i, total: progress.start("video", f"Scene {i} of {total}"),
             settings=settings.video,
         )
+        log.info("Video finished")
         progress.done("video")

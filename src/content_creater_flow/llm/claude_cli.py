@@ -5,14 +5,18 @@ Anthropic API key. Usage counts against your Claude plan limits.
 """
 
 import json
+import logging
 import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
 from crewai import BaseLLM
+
+log = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "You are a text-generation engine inside an automated pipeline. "
@@ -102,6 +106,8 @@ class ClaudeCodeLLM(BaseLLM):
         workdir = Path(tempfile.gettempdir()) / "content-flow-claude-cli"
         workdir.mkdir(exist_ok=True)
 
+        log.info("Claude CLI call: model %s, prompt %d chars", self.model, len(prompt))
+        started = time.monotonic()
         try:
             proc = subprocess.run(
                 cmd,
@@ -114,6 +120,7 @@ class ClaudeCodeLLM(BaseLLM):
                 env=env,
             )
         except subprocess.TimeoutExpired as exc:
+            log.error("Claude CLI timed out after %ss", self.timeout_seconds)
             raise TimeoutError(f"claude CLI timed out after {self.timeout_seconds}s") from exc
 
         try:
@@ -124,6 +131,7 @@ class ClaudeCodeLLM(BaseLLM):
                 f"{(proc.stderr or proc.stdout)[:300]}"
             ) from exc
         if proc.returncode != 0 or data.get("is_error"):
+            log.error("Claude CLI error (exit %s): %s", proc.returncode, str(data.get("result"))[:300])
             raise RuntimeError(f"claude CLI error: {str(data.get('result'))[:300]}")
 
         usage = data.get("usage") or {}
@@ -144,4 +152,6 @@ class ClaudeCodeLLM(BaseLLM):
         except Exception:  # noqa: BLE001 - usage tracking must never break a call
             pass
 
-        return str(data.get("result", "")).strip()
+        reply = str(data.get("result", "")).strip()
+        log.info("Claude CLI answered: %d chars in %.1fs", len(reply), time.monotonic() - started)
+        return reply

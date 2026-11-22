@@ -1,6 +1,7 @@
 """All reads and writes of job state. No other module talks to the database."""
 
 import json
+import logging
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any
@@ -9,6 +10,10 @@ from sqlalchemy import func, insert, select, update
 
 from content_creater_flow.persistence.engine import get_engine
 from content_creater_flow.persistence.schema import job_artifacts, job_steps, jobs
+
+
+steps_log = logging.getLogger("content_creater_flow.steps")
+jobs_log = logging.getLogger("content_creater_flow.jobs")
 
 
 def utcnow() -> datetime:
@@ -110,6 +115,8 @@ def mark_interrupted(message: str) -> int:
         ]
         if not stuck:
             return 0
+        for job_id in stuck:
+            jobs_log.warning("%s", message, extra={"job_id": job_id})
         conn.execute(
             update(jobs).where(jobs.c.id.in_(stuck))
             .values(status="failed", error=message, finished_at=utcnow())
@@ -148,7 +155,7 @@ def set_step(job_id: str, key: str, status: str, detail: str | None = None) -> N
     """Record a step transition. Entering `running` from another state counts as an attempt."""
     with get_engine().begin() as conn:
         row = conn.execute(
-            select(job_steps.c.status, job_steps.c.attempts).where(
+            select(job_steps.c.status, job_steps.c.attempts, job_steps.c.started_at).where(
                 job_steps.c.job_id == job_id, job_steps.c.step_key == key
             )
         ).first()
@@ -165,10 +172,32 @@ def set_step(job_id: str, key: str, status: str, detail: str | None = None) -> N
             .where(job_steps.c.job_id == job_id, job_steps.c.step_key == key)
             .values(**values)
         )
+    _log_step_change(job_id, key, row, status, detail)
+
+
+def _log_step_change(job_id: str, key: str, row: Any, status: str, detail: str | None) -> None:
+    extra = {"job_id": job_id}
+    if status == row.status:  # same status again: a progress detail such as "Scene 3 of 9"
+        steps_log.debug("%s: %s", key, detail, extra=extra)
+        return
+    if status == "running":
+        steps_log.info("%s: started (attempt %s)", key, row.attempts + 1, extra=extra)
+        return
+    took = ""
+    if status in ("done", "failed") and row.started_at is not None:
+        took = f" after {(utcnow() - row.started_at).total_seconds():.1f}s"
+    level = logging.WARNING if status == "failed" else logging.INFO
+    steps_log.log(level, "%s: %s%s%s", key, status, took, f" ({detail})" if detail else "", extra=extra)
 
 
 def fail_running_steps(job_id: str, detail: str) -> None:
     with get_engine().begin() as conn:
+        for r in conn.execute(
+            select(job_steps.c.step_key).where(
+                job_steps.c.job_id == job_id, job_steps.c.status == "running"
+            )
+        ):
+            steps_log.warning("%s: failed (%s)", r.step_key, detail[:200], extra={"job_id": job_id})
         conn.execute(
             update(job_steps)
             .where(job_steps.c.job_id == job_id, job_steps.c.status == "running")
@@ -188,6 +217,16 @@ def skip_pending_steps(job_id: str, detail: str | None) -> None:
 def reset_unfinished_steps(job_id: str) -> None:
     """For resume: failed or interrupted steps go back to pending; done steps stay done."""
     with get_engine().begin() as conn:
+        reset = [
+            r.step_key
+            for r in conn.execute(
+                select(job_steps.c.step_key).where(
+                    job_steps.c.job_id == job_id, job_steps.c.status.in_(["failed", "running"])
+                )
+            )
+        ]
+        if reset:
+            steps_log.info("Reset to pending for another try: %s", ", ".join(reset), extra={"job_id": job_id})
         conn.execute(
             update(job_steps)
             .where(job_steps.c.job_id == job_id, job_steps.c.status.in_(["failed", "running"]))

@@ -9,16 +9,29 @@ STEP_LABELS = {
     "packaging": "Writing title, description and tags",
     "review": "Waiting for your approval",
     "voiceover": "Recording the voiceover",
+    "audio_review": "Waiting for your approval to render the video",
     "video": "Rendering the video",
 }
 
+# Steps where a job pauses for a person. Only one can be waiting at a time.
+GATES = ("review", "audio_review")
 
-def plan_steps(voiceover: bool, make_video: bool, require_approval: bool) -> list[str]:
+
+def plan_steps(
+    voiceover: bool,
+    make_video: bool,
+    require_approval: bool,
+    require_video_approval: bool = False,
+) -> list[str]:
     steps = ["research", "script", "storyboard", "packaging"]
     if require_approval and (voiceover or make_video):
         steps.append("review")
     if voiceover:
         steps.append("voiceover")
+    # A pause between the audio and the video, so you can listen and stop with audio only.
+    # It only makes sense when there is audio to hear and a video still to come.
+    if require_video_approval and voiceover and make_video:
+        steps.append("audio_review")
     if make_video:
         steps.append("video")
     return steps

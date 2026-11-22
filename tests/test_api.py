@@ -41,7 +41,7 @@ def test_approval_flow(client, wait_for, fakes):
     assert job["status"] == "awaiting_approval"
     assert step_statuses(job)["review"] == "running"
     assert step_statuses(job)["voiceover"] == "pending"
-    assert fakes.produce_calls == 0
+    assert fakes.synth_calls == [] and fakes.video_calls == 0
     assert "video/final.mp4" not in job["files"]
 
     assert client.post(f"/jobs/{job_id}/approve").status_code == 200
@@ -71,7 +71,7 @@ def test_reject_skips_paid_steps(client, wait_for, fakes):
     assert rejected["status"] == "rejected"
     statuses = step_statuses(rejected)
     assert statuses["voiceover"] == statuses["video"] == "skipped"
-    assert fakes.produce_calls == 0
+    assert fakes.synth_calls == [] and fakes.video_calls == 0
     assert client.post(f"/jobs/{job_id}/approve").status_code == 409
     assert client.post(f"/jobs/{job_id}/resume").status_code == 409
 

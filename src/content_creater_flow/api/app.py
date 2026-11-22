@@ -1,8 +1,10 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from content_creater_flow import logs
 from content_creater_flow.api.routes import (
     brief_router,
     health_router,
@@ -14,14 +16,18 @@ from content_creater_flow.jobs import service
 from content_creater_flow.persistence import engine
 
 
+log = logging.getLogger(__name__)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    logs.configure()
     # Connect first so a bad DATABASE_URL stops startup with a clear error.
     engine.get_engine()
-    print(f"Database: {engine.describe()}")
+    log.info("Database: %s", engine.describe())
     interrupted = service.mark_interrupted_jobs()
     if interrupted:
-        print(f"Marked {interrupted} interrupted job(s) as failed; they can be resumed")
+        log.warning("Marked %d interrupted job(s) as failed; they can be resumed", interrupted)
     yield
 
 

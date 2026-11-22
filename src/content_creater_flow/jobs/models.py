@@ -10,3 +10,6 @@ class JobRequest(BaseModel):
     voiceover: bool = True
     make_video: bool = True
     require_approval: bool = False
+    # Pause after the voiceover and before the video, so you can listen first and either
+    # render the video or finish with just the audio. Needs voiceover and make_video.
+    require_video_approval: bool = False

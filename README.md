@@ -87,7 +87,9 @@ Dependencies point one way: `api` and `cli` call `jobs`, which runs `flows`; flo
 1. `POST /jobs` saves the job and its steps in the database, creates `output/jobs/<id>/` and queues it.
 2. The flow runs four agents: research, script, storyboard, packaging. Each step's output is saved
    to the database as soon as it finishes.
-3. With `require_approval`, the job pauses as `awaiting_approval` until you approve or reject it.
+3. With `require_approval`, the job pauses as `awaiting_approval` until you approve or reject the draft. With
+   `require_video_approval` it pauses again after the voiceover, so you can listen and then render the video
+   or finish with just the audio.
 4. Voiceover and video are produced; `GET /jobs/{id}` shows step-by-step progress throughout.
 
 **Resume:** if a step fails (say the voiceover), `POST /jobs/{id}/resume` (or `uv run resume <id>`)

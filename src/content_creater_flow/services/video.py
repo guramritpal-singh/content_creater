@@ -1,5 +1,7 @@
+import logging
 import os
 import subprocess
+import time
 import textwrap
 from collections.abc import Callable
 from pathlib import Path
@@ -11,6 +13,8 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from content_creater_flow.config.pipeline import VideoSettings, load_settings
 from content_creater_flow.models import Scene, Storyboard
+
+log = logging.getLogger(__name__)
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 FONT_CANDIDATES = [
@@ -63,9 +67,12 @@ def fetch_stock_clip(keywords: list[str], dest: Path, cfg: VideoSettings) -> Pat
     """Download a landscape HD clip from Pexels. Returns None if unavailable or switched off."""
     api_key = os.getenv("PEXELS_API_KEY")
     if not cfg.stock_footage or not api_key or not keywords:
+        log.debug("No stock footage for this scene (switched off, no key, or no keywords)")
         return None
     if dest.exists():
+        log.info("Pexels: reusing the clip already downloaded for %r", " ".join(keywords[:3]))
         return dest
+    log.info("Pexels: searching for %r", " ".join(keywords[:3]))
     try:
         response = requests.get(
             "https://api.pexels.com/videos/search",
@@ -90,15 +97,19 @@ def fetch_stock_clip(keywords: list[str], dest: Path, cfg: VideoSettings) -> Pat
             data.raise_for_status()
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data.content)
+            log.info("Pexels: downloaded a %.1f MB clip", len(data.content) / 1_000_000)
             return dest
+        log.info("Pexels: no suitable clip found; using a plain background")
     except requests.RequestException as exc:
-        print(f"Pexels lookup failed ({exc}); using a plain background")
+        log.warning("Pexels lookup failed (%s); using a plain background", exc)
     return None
 
 
 def _run(cmd: list[str]) -> None:
+    log.debug("ffmpeg: %s", " ".join(cmd))
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
+        log.error("ffmpeg failed (exit %s):\n%s", result.returncode, result.stderr[-1500:])
         raise RuntimeError(f"ffmpeg failed:\n{result.stderr[-1500:]}")
 
 
@@ -165,13 +176,14 @@ def assemble_video(
         audio = audio_dir / f"scene_{scene.number:02d}.mp3"
         scene_out = work_dir / f"scene_{scene.number:02d}.mp4"
         if scene_out.exists() and scene_out.stat().st_size > 0:
-            print(f"Reusing rendered scene {scene.number}")  # resume after a failed attempt
+            log.info("Scene %s: reusing the clip rendered in an earlier attempt", scene.number)  # resume
         else:
             # Render to a temp name and rename, so a crash never leaves a clip that looks finished.
             partial = scene_out.with_name(f"scene_{scene.number:02d}.part.mp4")
+            started = time.monotonic()
             render_scene(scene, audio if audio.exists() else None, work_dir, partial, cfg)
             partial.replace(scene_out)
-            print(f"Rendered scene {scene.number}")
+            log.info("Scene %s of %s rendered in %.1fs (%s)", index, total, time.monotonic() - started, "with narration" if audio.exists() else "silent")
         scene_files.append(scene_out)
         if on_scene:
             on_scene(index, total)
@@ -182,5 +194,6 @@ def assemble_video(
         encoding="utf-8",
     )
     final = out_dir / "final.mp4"
+    log.info("Joining %d scene clips into final.mp4", len(scene_files))
     _run([FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", str(list_file), "-c", "copy", str(final)])
     return final

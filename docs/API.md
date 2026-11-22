@@ -63,15 +63,18 @@ A missing or wrong key returns `401`. If `API_KEY` is not set, the API is open, 
                                   ┌─► completed
 queued ─► running ─┬─ (no approval)┘
                    │
-                   └─ (require_approval) ─► awaiting_approval ─┬─ approve ─► running ─► completed
-                                                               └─ reject ──► rejected
+                   └─ (a pause) ─► awaiting_approval ─┬─ approve ─► running ─► completed (or the next pause)
+                                                      ├─ reject ──► rejected      (draft pause only)
+                                                      └─ finish ──► completed     (audio pause only)
                  any running phase can end in ─► failed ── resume ─► queued ─► running ─► ...
 ```
 
 - `queued`: accepted, waiting for a free worker.
 - `running`: the pipeline is executing. A full run takes a few minutes.
-- `awaiting_approval`: only when `require_approval` is true. The draft (script, storyboard, title/description) is ready and the job is paused before the paid voiceover and video steps. It stays paused until you call `approve` or `reject`, and survives a server restart.
-- `completed`: finished; output files are available.
+- `awaiting_approval`: the job is paused for you at one of two places, and `awaiting_step` on the job says which. It stays paused until you act, and survives a server restart.
+  - `review` (needs `require_approval`): the **draft** (script, storyboard, title/description) is ready, before any paid voiceover or video. Call `approve` to continue or `reject` to stop.
+  - `audio_review` (needs `require_video_approval`): the **voiceover** is done and the video has not started. Call `approve` to render the video, or `finish` to stop with just the audio.
+- `completed`: finished; output files are available. This includes a job you finished with audio only, which has no video.
 - `rejected`: you rejected the draft. The script and storyboard files remain; voiceover and video were never run.
 - `failed`: see the `error` field. A job also becomes `failed` if the server restarts while it is `queued` or `running`. A failed job can be [resumed](#post-jobsidresume).
 
@@ -96,7 +99,7 @@ Poll `GET /jobs/{id}` until the status is `completed`, `failed` or `rejected`, o
 - Step `status` is `pending`, `running`, `done`, `skipped` or `failed`.
 - `attempts` counts how many times the step has started, so a resumed step shows 2 or more.
 - `detail` carries extra info, such as `"Scene 3 of 12"` during voiceover and video, or the failure message.
-- The list only contains steps that apply: `review` appears only with `require_approval`, `voiceover` only if `voiceover` is true, and `video` only if `make_video` is true.
+- The list only contains steps that apply: `review` appears only with `require_approval`, `voiceover` only if `voiceover` is true, `audio_review` only with `require_video_approval` and when both voiceover and video are on, and `video` only if `make_video` is true. The order is `review`, `voiceover`, `audio_review`, `video`.
 
 ## Checkpoints and resume
 
@@ -134,6 +137,7 @@ Job state lives in a database; generated files stay on disk under `JOBS_DIR`. Ta
 | `GET` | `/jobs/{id}` | Yes | One job, with its steps and output files |
 | `POST` | `/jobs/{id}/approve` | Yes | Approve a draft; voiceover and video then run |
 | `POST` | `/jobs/{id}/reject` | Yes | Reject a draft; nothing more is spent |
+| `POST` | `/jobs/{id}/finish` | Yes | At the audio review: stop with just the audio |
 | `POST` | `/jobs/{id}/resume` | Yes | Resume a failed job from the step that failed |
 | `GET` | `/jobs/{id}/files/{path}` | Yes | Download an output file |
 
@@ -193,7 +197,8 @@ Talk an idea into a complete job request. A short conversation with Claude fills
     { "role": "user", "content": "Yes. Keep it upbeat and use a baking analogy." }
   ],
   "brief": { "topic": "", "audience": "", "duration_minutes": 5, "notes": "",
-             "voiceover": true, "make_video": true, "require_approval": true }
+             "voiceover": true, "make_video": true, "require_approval": true,
+             "require_video_approval": true }
 }
 ```
 
@@ -207,7 +212,8 @@ Talk an idea into a complete job request. A short conversation with Claude fills
   "reply": "Plan locked in: a 4-minute upbeat explainer for high school students. Press Create job when ready.",
   "brief": { "topic": "How Vaccines Train the Immune System", "audience": "high school students",
              "duration_minutes": 4, "notes": "- Upbeat, engaging tone\n- Use a baking analogy",
-             "voiceover": true, "make_video": true, "require_approval": true },
+             "voiceover": true, "make_video": true, "require_approval": true,
+             "require_video_approval": true },
   "ready": true
 }
 ```
@@ -234,6 +240,7 @@ Starts a job and returns immediately.
 | `voiceover` | boolean | no | `true` | Generate MP3s with ElevenLabs. Skipped (not an error) if `ELEVENLABS_API_KEY` is unset |
 | `make_video` | boolean | no | `true` | Assemble `video/final.mp4`. Without voiceover audio, scenes use their estimated duration and are silent |
 | `require_approval` | boolean | no | `false` | Pause after the draft (script, storyboard, title/description) with status `awaiting_approval`, until you call `approve` or `reject`. Ignored if both `voiceover` and `make_video` are false, since there is nothing to approve before |
+| `require_video_approval` | boolean | no | `false` | Pause after the voiceover and before the video, so you can listen first. Then call `approve` to render the video, or `finish` to stop with just the audio. Independent of `require_approval`. Ignored unless both `voiceover` and `make_video` are true. If the voiceover is skipped (no ElevenLabs key) there is nothing to hear, so this pause is skipped too |
 
 Minimal example:
 ```json
@@ -320,6 +327,7 @@ Returns the job object plus a `files` array. `id` is the 12-character value retu
 | `started_at` | string or null | Set when the job starts running |
 | `finished_at` | string or null | Set on `completed` or `failed` |
 | `error` | string or null | Failure message, for example `TypeError: ...` |
+| `awaiting_step` | string or null | Only on `GET /jobs/{id}` and action responses: while `awaiting_approval`, `review` (the draft) or `audio_review` (the audio); otherwise `null` |
 | `resume_count` | integer | How many times the job has been resumed |
 | `resumable` | boolean | Only on `GET /jobs/{id}` and action responses: `true` when the job is `failed` |
 | `resume_from` | string or null | Only on the same responses: key of the step a resume would start from |
@@ -328,7 +336,7 @@ Returns the job object plus a `files` array. `id` is the 12-character value retu
 
 ### `POST /jobs/{id}/approve`
 
-Approves a job whose status is `awaiting_approval`. Voiceover and video then run in the background, and the status becomes `running` immediately. No body is needed.
+Approves a job whose status is `awaiting_approval`, at whichever pause it is waiting at (`awaiting_step`). After the draft pause the voiceover (and video) run; after the audio pause the video renders. They run in the background, and the status becomes `running` immediately. No body is needed.
 
 **Response `200`:** the full job object, as from `GET /jobs/{id}`.
 
@@ -338,7 +346,13 @@ Approves a job whose status is `awaiting_approval`. Voiceover and video then run
 
 Rejects a draft. The job becomes `rejected`, the `review` step is marked done with detail `Rejected`, and the remaining steps are `skipped`. The script, storyboard and title/description files are kept. No voiceover or video credits are spent.
 
-**Response `200`:** the full job object. **Errors:** `401`, `404`, `409` (same as `approve`).
+**Response `200`:** the full job object. **Errors:** `401`, `404`, `409` (same as `approve`; also `409` at the audio review, where you use `finish` instead).
+
+### `POST /jobs/{id}/finish`
+
+Use at the **audio review** (`awaiting_step` is `audio_review`) when the audio is all you need. The job becomes `completed`, the `audio_review` step is marked done with detail `You chose audio only`, and the `video` step is `skipped`. The narration (`audio/narration.mp3` and the per-scene clips) is kept, and no video is rendered. No body is needed.
+
+**Response `200`:** the full job object. **Errors:** `401`; `404`; `409` if the job is not waiting at the audio review (for example it is waiting at the draft review, or already finished). If you know from the start that you only want audio, set `make_video` to `false` instead.
 
 ### `POST /jobs/{id}/resume`
 
