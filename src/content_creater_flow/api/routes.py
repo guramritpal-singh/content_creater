@@ -82,6 +82,13 @@ def finish_job(job_id: str) -> dict:
     return service.finish_job(job_id)
 
 
+@jobs_router.post("/{job_id}/stop")
+def stop_job(job_id: str) -> dict:
+    """Stop a queued, running or waiting job. A running one finishes its current step or scene first
+    (`stopping` is true meanwhile); what it already finished is kept and it can be resumed."""
+    return service.stop_job(job_id)
+
+
 @jobs_router.post("/{job_id}/resume")
 def resume_job(job_id: str) -> dict:
     """Continue a failed job from the step that failed; finished steps are not repeated."""

@@ -29,7 +29,8 @@ Set in `.env` or the environment.
 | `ELEVENLABS_API_KEY` | _(optional)_ | Voiceover; skipped if unset |
 | `ELEVENLABS_VOICE_ID` | `21m00Tcm4TlvDq8ikWAM` ("Rachel") | Voice used for the voiceover step. A `voice_id` written in `pipeline.yaml` wins over this |
 | `ELEVENLABS_MODEL` | `eleven_multilingual_v2` | ElevenLabs model. A `model` written in `pipeline.yaml` wins over this |
-| `PEXELS_API_KEY` | _(optional)_ | Stock footage; plain background if unset |
+| `PEXELS_API_KEY` | _(optional)_ | Pexels stock footage. Pexels has paused issuing new keys at times; existing keys keep working |
+| `PIXABAY_API_KEY` | _(optional)_ | Pixabay stock footage, an alternative to Pexels. Free key from pixabay.com; it is sent as a `key` query parameter and is stripped from error messages and logs |
 | `FAL_KEY` | _(optional)_ | fal.ai key, for `visuals: ai_image` / `ai_video` when `visuals.provider` is `fal` (the default) |
 | `REPLICATE_API_TOKEN` | _(optional)_ | Replicate token, when `visuals.provider` is `replicate` |
 | `LLM_MODEL` | `anthropic/claude-sonnet-5-5` (API), `sonnet` (CLI) | Override the model. With the CLI provider use an alias such as `sonnet` or `opus`, or a full model name |
@@ -43,7 +44,7 @@ The voiceover and video steps are plain code, not AI agents, so they are not in 
 | `voiceover` | `voice_id`, `model`, `stability`, `similarity_boost`, `style`, `speed`, `use_speaker_boost`. A value left `null` is not sent, and ElevenLabs uses its own default. |
 | `video` | `width`, `height` (even numbers), `fps`, `background_color`, `stock_footage` (turn Pexels off even if a key is set), `footage_brightness`, `scene_padding_seconds`, `encoder_preset`, `quality_crf` |
 | `video.caption` | `enabled`, `font_size`, `font_path`, `max_chars_per_line`, `text_color`, `band_color`, `band_opacity`, `position` (`bottom`, `center` or `top`), `margin` |
-| `visuals` | `default` (`plain`, `stock`, `own`, `ai_image`, `ai_video`), `footage_folder`, `provider` (`fal` or `replicate`), `style` (appended to every picture prompt), `fallback` (`stock`, `plain` or `fail`), `max_ai_scenes`, `image_motion` (`ken_burns` or `none`), `timeout_seconds`, `concurrency` |
+| `visuals` | `default` (`plain`, `stock`, `own`, `ai_image`, `ai_video`; shipped as `plain`), `stock_source` (`auto`, `pexels` or `pixabay`; `auto` uses Pexels when its key is set, otherwise Pixabay), `footage_folder`, `provider` (`fal` or `replicate`), `style` (appended to every picture prompt), `fallback` (`stock`, `plain` or `fail`), `max_ai_scenes`, `image_motion` (`ken_burns` or `none`), `timeout_seconds`, `concurrency` |
 | `visuals.fal` / `visuals.replicate` | `image_model`, `image_input`, `video_model`, `video_input`: the model to run and extra input passed to it as-is |
 
 **Media layer.** Audio, visuals and video assembly live in `media/`, behind one orchestrator (`media/studio.py`). Visuals are provider based: stock footage (Pexels), fal.ai and Replicate each take a scene and return a picture or clip, saved in `visuals/` with a `manifest.json`. AI pictures get a slow zoom so they are not frozen on screen; clips are looped to the narration. The model names and inputs in `pipeline.yaml` are starting points: check them against the provider's current model list before relying on them, especially the video models. The fal.ai and Replicate adapters follow the services' documented REST APIs and are covered by tests against a faked network, but have not been run against the live services.
@@ -84,10 +85,11 @@ queued ─► running ─┬─ (no approval)┘
   - `review` (needs `require_approval`): the **draft** (script, storyboard, title/description) is ready, before any paid voiceover or video. Call `approve` to continue or `reject` to stop.
   - `audio_review` (needs `require_video_approval`): the **voiceover** is done and the video has not started. Call `approve` to render the video, or `finish` to stop with just the audio.
 - `completed`: finished; output files are available. This includes a job you finished with audio only, which has no video.
+- `cancelled`: you stopped the job with [`POST /jobs/{id}/stop`](#post-jobsidstop). Everything it had finished is kept, no error is recorded, and it can be [resumed](#post-jobsidresume) like a failed job.
 - `rejected`: you rejected the draft. The script and storyboard files remain; voiceover and video were never run.
 - `failed`: see the `error` field. A job also becomes `failed` if the server restarts while it is `queued` or `running`. A failed job can be [resumed](#post-jobsidresume).
 
-Poll `GET /jobs/{id}` until the status is `completed`, `failed` or `rejected`, or `awaiting_approval` if you asked for approval.
+Poll `GET /jobs/{id}` until the status is `completed`, `failed`, `cancelled` or `rejected`, or `awaiting_approval` if you asked for approval.
 
 ## Step-level progress
 
@@ -250,7 +252,7 @@ Starts a job and returns immediately.
 | `make_video` | boolean | no | `true` | Assemble `video/final.mp4`. Without voiceover audio, scenes use their estimated duration and are silent |
 | `require_approval` | boolean | no | `false` | Pause after the draft (script, storyboard, title/description) with status `awaiting_approval`, until you call `approve` or `reject`. Ignored if both `voiceover` and `make_video` are false, since there is nothing to approve before |
 | `require_video_approval` | boolean | no | `false` | Pause after the voiceover and before the video, so you can listen first. Then call `approve` to render the video, or `finish` to stop with just the audio. Independent of `require_approval`. Ignored unless both `voiceover` and `make_video` are true. If the voiceover is skipped (no ElevenLabs key) there is nothing to hear, so this pause is skipped too |
-| `visuals` | string | no | `"default"` | What the video shows behind the narration: `default` (use `visuals.default` from `pipeline.yaml`, normally `stock`), `stock` (Pexels footage), `own` (your own clips, see below), `ai_image` (one AI picture per scene, slowly zoomed), `ai_video` (one AI clip per scene), or `plain` (colour background). AI modes add a `visuals` step and write `visuals/` files plus `visuals/manifest.json` (provider, model, prompt and any fallback note per scene). If the service fails or its key is missing, the scene falls back as set by `visuals.fallback` (`stock`, `plain`, or `fail` to stop the job). No more than `visuals.max_ai_scenes` scenes are generated. On resume, scenes already generated are reused, not paid for again |
+| `visuals` | string | no | `"default"` | What the video shows behind the narration: `default` (use `visuals.default` from `pipeline.yaml`, normally `plain`), `stock` (Pexels or Pixabay footage), `own` (your own clips, see below), `ai_image` (one AI picture per scene, slowly zoomed), `ai_video` (one AI clip per scene), or `plain` (colour background). AI modes add a `visuals` step and write `visuals/` files plus `visuals/manifest.json` (provider, model, prompt and any fallback note per scene). If the service fails or its key is missing, the scene falls back as set by `visuals.fallback` (`stock`, `plain`, or `fail` to stop the job). No more than `visuals.max_ai_scenes` scenes are generated. On resume, scenes already generated are reused, not paid for again |
 
 Minimal example:
 ```json
@@ -331,7 +333,7 @@ Returns the job object plus a `files` array. `id` is the 12-character value retu
 | Field | Type | Notes |
 |---|---|---|
 | `id` | string | 12 hex characters |
-| `status` | string | `queued`, `running`, `awaiting_approval`, `completed`, `failed` or `rejected` |
+| `status` | string | `queued`, `running`, `awaiting_approval`, `completed`, `failed`, `cancelled` or `rejected` |
 | `request` | object | The payload you submitted, with defaults filled in |
 | `created_at` | string | ISO 8601, UTC |
 | `started_at` | string or null | Set when the job starts running |
@@ -364,13 +366,19 @@ Use at the **audio review** (`awaiting_step` is `audio_review`) when the audio i
 
 **Response `200`:** the full job object. **Errors:** `401`; `404`; `409` if the job is not waiting at the audio review (for example it is waiting at the draft review, or already finished). If you know from the start that you only want audio, set `make_video` to `false` instead.
 
+### `POST /jobs/{id}/stop`
+
+Stops a job. A `queued` job or one waiting at an approval becomes `cancelled` at once. A `running` job cannot be killed safely, so the request is noted and the job stops at the next safe point: when the next step or scene starts, or straight away if it is waiting for a Claude answer (that call is cancelled). Until then `GET /jobs/{id}` shows `"stopping": true`. A scene that is already being rendered or generated finishes first, and a paid AI image that was already requested may still be billed. Whatever was finished is kept, the step it was on goes back to `pending`, and the job can be resumed. Asking twice is harmless.
+
+**Response `200`:** the full job object. **Errors:** `401`; `404`; `409` if the job is `completed`, `failed`, `rejected` or already `cancelled`.
+
 ### `POST /jobs/{id}/resume`
 
-Resumes a `failed` job. The status becomes `queued` immediately, `error` is cleared, `resume_count` goes up by one, and the job continues from its first unfinished step (see [Checkpoints and resume](#checkpoints-and-resume)). No body is needed.
+Resumes a `failed` or `cancelled` job. The status becomes `queued` immediately, `error` is cleared, `resume_count` goes up by one, and the job continues from its first unfinished step (see [Checkpoints and resume](#checkpoints-and-resume)). No body is needed.
 
-**Response `200`:** the full job object. **Errors:** `401`; `404` (unknown job); `409` if the job is not `failed`. If it fails again, resume it again.
+**Response `200`:** the full job object. **Errors:** `401`; `404` (unknown job); `409` if the job is not `failed` or `cancelled`. If it fails again, resume it again.
 
-`GET /jobs/{id}` tells you in advance: it includes `"resumable": true` and `"resume_from": "voiceover"` (the key of the step it would continue from) for failed jobs.
+`GET /jobs/{id}` tells you in advance: it includes `"resumable": true` and `"resume_from": "voiceover"` (the key of the step it would continue from) for failed and cancelled jobs.
 
 ### `GET /jobs/{id}/logs`
 
@@ -553,3 +561,19 @@ Visuals settings that can be changed without editing `pipeline.yaml`. Saved valu
 `GET` returns `visuals` (what jobs will use), `file` (what `pipeline.yaml` says), `overrides` (what is saved), `keys` (`fal`, `replicate`, `stock`: whether the API key is set; the key itself is never returned), `key_names`, `config_file`, `footage` (the footage folder, a `problem` message if it is unusable, and the scene numbers it has clips for), and `error` (a message if the file or saved values are invalid, otherwise `null`).
 
 `PUT` takes any of the `visuals` settings (see the table above), for example `{"provider": "replicate", "default": "ai_image", "fal": {"image_model": "fal-ai/flux/dev"}}`. The keys sent replace what was saved before; keys left out fall back to the file. The values are validated against the file first, and a bad value returns `422` with a message naming the setting; nothing is saved then. Both `PUT` and `DELETE` return the same body as `GET`. Only `visuals` can be changed this way, and API keys always stay in `.env`.
+
+### API keys
+
+Provider keys can be saved from the dashboard instead of `.env`. They are stored **encrypted** in the database (`app_settings`, rows `credential:<NAME>`) and loaded into the backend's memory when it starts and whenever one is saved. Everything else in the app keeps reading them from the environment, so nothing else changes. A saved key wins over the same name in `.env`; removing it brings the `.env` value back.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/settings/credentials` | Which keys are set and where from |
+| PUT | `/settings/credentials/{name}` | Save a key. Body: `{"value": "..."}` |
+| DELETE | `/settings/credentials/{name}` | Remove the saved key |
+
+Names: `ELEVENLABS_API_KEY`, `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `FAL_KEY`, `REPLICATE_API_TOKEN`, `ANTHROPIC_API_KEY` (setting it switches the LLM from the Claude Code CLI to the Claude API). Any other name returns `404`; `DATABASE_URL` and `API_KEY` can only be set in `.env`, since they are needed before the database is available.
+
+`GET` returns `{"keys": [{"name", "purpose", "set", "source"}], "api_protected": bool}` where `source` is `database`, `env` or `null`. **Values are write-only:** no endpoint ever returns a key, and error messages never echo one. `api_protected` is false when `API_KEY` is not set; then anyone who can reach the API can replace or remove keys, so set `API_KEY` if the backend is reachable beyond your own computer.
+
+**The encryption key** is generated on first use and stored in `output/credentials.key` (next to the local database; git-ignored), or taken from `CREDENTIALS_KEY` if you set that to a Fernet key. It is deliberately not in the database, so a copy of the database alone does not reveal the keys. Keep that file safe and back it up with the database: if it is lost, saved keys cannot be decrypted. The backend then ignores them with a warning, and you enter them again. Saved keys are also redacted from job logs.

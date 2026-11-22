@@ -65,7 +65,7 @@ def produce(
     voiceover: bool,
     make_video: bool,
     progress: Progress,
-    visuals_mode: str = "stock",
+    visuals_mode: str = "plain",
 ) -> None:
     audio_dir = out_dir / "audio"
     scenes = storyboard.scenes

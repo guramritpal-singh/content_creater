@@ -12,9 +12,13 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from crewai import BaseLLM
+
+from content_creater_flow.logs import current_job_id
+from content_creater_flow.services import cancel
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +72,38 @@ class ClaudeCodeLLM(BaseLLM):
                 parts.append(f"[{m.get('role', 'user')}]\n{_text(m['content'])}")
         return "\n\n".join(parts)
 
+    def _run(self, cmd: list[str], prompt: str, workdir: Path, env: dict, started: float) -> SimpleNamespace:
+        """Run the CLI, but keep an eye on the clock and on a stop request, so a job can be stopped
+        in the middle of a long answer instead of waiting for it."""
+        job_id = current_job_id()
+        process = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            cwd=workdir,
+            env=env,
+        )
+        pending_input: str | None = prompt
+        while True:
+            try:
+                stdout, stderr = process.communicate(input=pending_input, timeout=1.0)
+                return SimpleNamespace(stdout=stdout, stderr=stderr, returncode=process.returncode)
+            except subprocess.TimeoutExpired:
+                pending_input = None  # the prompt was already sent
+            if cancel.requested(job_id):
+                process.kill()
+                process.communicate()
+                log.info("Claude CLI call cancelled after %.0fs", time.monotonic() - started)
+                raise cancel.JobCancelled(job_id)
+            if time.monotonic() - started > self.timeout_seconds:
+                process.kill()
+                process.communicate()
+                log.error("Claude CLI timed out after %ss", self.timeout_seconds)
+                raise TimeoutError(f"claude CLI timed out after {self.timeout_seconds}s")
+
     def call(
         self,
         messages: str | list[dict[str, Any]],
@@ -108,20 +144,7 @@ class ClaudeCodeLLM(BaseLLM):
 
         log.info("Claude CLI call: model %s, prompt %d chars", self.model, len(prompt))
         started = time.monotonic()
-        try:
-            proc = subprocess.run(
-                cmd,
-                input=prompt,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                timeout=self.timeout_seconds,
-                cwd=workdir,
-                env=env,
-            )
-        except subprocess.TimeoutExpired as exc:
-            log.error("Claude CLI timed out after %ss", self.timeout_seconds)
-            raise TimeoutError(f"claude CLI timed out after {self.timeout_seconds}s") from exc
+        proc = self._run(cmd, prompt, workdir, env, started)
 
         try:
             data = json.loads(proc.stdout)

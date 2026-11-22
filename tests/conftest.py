@@ -34,10 +34,13 @@ class Fakes:
         self.fail_produce = False  # makes the voice service fail
         self.fail_video = False  # makes the video render fail
         self.no_storyboard = False
+        self.on_step = None  # called with the step name as each crew step starts
 
     def run_step(self, step: str, inputs: dict):
         self.crew_calls.append(step)
         self.crew_inputs[step] = dict(inputs)
+        if self.on_step:
+            self.on_step(step)
         if step in self.fail_steps:
             raise ValueError(f"{step} failed")
         if step == "storyboard":

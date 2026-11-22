@@ -1,6 +1,7 @@
 """HTTP helpers shared by the visual providers: retries, finding a file URL, saving downloads."""
 
 import logging
+import re
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -25,6 +26,14 @@ CONTENT_SUFFIX = {
 }
 
 
+_KEY_PARAM = re.compile(r"(key=)[^&\s'\"]+", re.IGNORECASE)
+
+
+def _safe(exc: Exception) -> str:
+    """An error's text without any `key=` value (Pixabay takes its key in the URL)."""
+    return _KEY_PARAM.sub(r"\1***", str(exc))
+
+
 def _retry_after(response: requests.Response) -> float | None:
     try:
         return min(float(response.headers.get("Retry-After", "")), 60)
@@ -40,8 +49,8 @@ def request(method: str, url: str, *, retries: int = 3, timeout: float = 60, **k
             response = requests.request(method, url, timeout=timeout, **kwargs)
         except (requests.ConnectionError, requests.Timeout) as exc:
             if attempt == retries:
-                raise VisualError(f"could not reach {host}: {exc}") from exc
-            log.warning("%s unreachable (%s); retrying", host, exc)
+                raise VisualError(f"could not reach {host}: {_safe(exc)}") from None
+            log.warning("%s unreachable (%s); retrying", host, _safe(exc))
             sleep(min(2**attempt * 2, 30))
             continue
         if response.status_code in RETRY_STATUSES and attempt < retries:

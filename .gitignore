@@ -5,3 +5,4 @@ lib/
 output/jobs/
 output/*.db
 output/*.db-*
+output/credentials.key

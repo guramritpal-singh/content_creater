@@ -16,7 +16,7 @@ uv run serve            # start the API on http://127.0.0.1:8000  (docs at /docs
 **LLM:** with no `ANTHROPIC_API_KEY`, the agents use your logged-in
 [Claude Code](https://claude.com/claude-code) CLI (your Claude plan). Set the key to use the API
 instead. Optional keys go in `.env`: `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` (voiceover),
-`PEXELS_API_KEY` (stock footage), `FAL_KEY` or `REPLICATE_API_TOKEN` (AI images/video), `API_KEY` (protect the API).
+`PEXELS_API_KEY` or `PIXABAY_API_KEY` (stock footage), `FAL_KEY` or `REPLICATE_API_TOKEN` (AI images/video), `API_KEY` (protect the API). Provider keys can also be saved from the dashboard's Settings page instead (encrypted in the database).
 
 **Database:** jobs and workflow state are stored in a database. Set `DATABASE_URL` in `.env` to a
 SQL Server JDBC string (needs the Microsoft ODBC Driver 17/18) or any SQLAlchemy URL; tables are

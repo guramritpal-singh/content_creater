@@ -107,6 +107,7 @@ def _visuals_settings(settings: PipelineSettings) -> dict[str, str]:
     return {
         "Default for jobs": cfg.default,
         "My footage folder": cfg.footage_folder or "not set",
+        "Stock source": cfg.stock_source,
         "AI service": cfg.provider,
         "Image model": service.image_model,
         "Video model": service.video_model,
@@ -124,14 +125,14 @@ def _video_settings(settings: PipelineSettings) -> dict[str, str]:
     cap = cfg.caption
     if not cfg.stock_footage:
         footage = "off (disabled in pipeline.yaml)"
-    elif os.getenv("PEXELS_API_KEY"):
+    elif os.getenv("PEXELS_API_KEY") or os.getenv("PIXABAY_API_KEY"):
         footage = "on"
     else:
-        footage = "off (no PEXELS_API_KEY, plain background)"
+        footage = "off (no PEXELS_API_KEY or PIXABAY_API_KEY, plain background)"
     return {
         "Output": f"{cfg.width}x{cfg.height}, {cfg.fps} fps",
         "Background": cfg.background_color,
-        "Stock footage (Pexels)": footage,
+        "Stock footage (Pexels / Pixabay)": footage,
         "Captions": f"{cap.font_size}px, {cap.position}" if cap.enabled else "off",
         "Quality": f"crf {cfg.quality_crf}, {cfg.encoder_preset}",
     }

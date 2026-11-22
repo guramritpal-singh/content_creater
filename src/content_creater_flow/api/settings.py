@@ -2,15 +2,15 @@
 
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
 
-from content_creater_flow.config import pipeline
+from content_creater_flow.config import credentials, pipeline
 from content_creater_flow.media.visuals.own import OwnFootageProvider, scan
 from content_creater_flow.persistence import repository
 
 settings_router = APIRouter(prefix="/settings", tags=["settings"])
 
-KEYS = {"fal": "FAL_KEY", "replicate": "REPLICATE_API_TOKEN", "stock": "PEXELS_API_KEY"}
+KEYS = {"fal": "FAL_KEY", "replicate": "REPLICATE_API_TOKEN", "stock": "PEXELS_API_KEY", "pixabay": "PIXABAY_API_KEY"}
 
 
 def _differences(values: dict, base: dict) -> dict:
@@ -82,3 +82,44 @@ def reset_visuals() -> dict:
     """Forget the saved overrides, so pipeline.yaml applies again."""
     repository.delete_setting(pipeline.OVERRIDES_KEY)
     return _view()
+
+
+# ---- API keys ----------------------------------------------------------------------------------
+
+
+def _credentials_view() -> dict:
+    return {
+        "keys": credentials.status(),
+        # Without API_KEY, anyone who can reach this API can replace or remove a saved key.
+        "api_protected": bool(os.getenv("API_KEY")),
+    }
+
+
+@settings_router.get("/credentials")
+def get_credentials() -> dict:
+    """Which API keys are set and where from (database or .env). Values are never returned."""
+    return _credentials_view()
+
+
+@settings_router.put("/credentials/{name}")
+def save_credential(name: str, body: dict = Body(...)) -> dict:
+    """Save a key, encrypted, and use it at once. Body: {"value": "..."}."""
+    if name not in credentials.NAMES:
+        raise HTTPException(status_code=404, detail="Unknown key")
+    value = body.get("value")
+    if not isinstance(value, str):
+        raise HTTPException(status_code=422, detail="Send the key as {\"value\": \"...\"}")
+    try:
+        credentials.save(name, value)
+    except credentials.CredentialError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc  # never echoes the value
+    return _credentials_view()
+
+
+@settings_router.delete("/credentials/{name}")
+def delete_credential(name: str) -> dict:
+    """Forget a saved key; a value in .env, if there is one, applies again."""
+    if name not in credentials.NAMES:
+        raise HTTPException(status_code=404, detail="Unknown key")
+    credentials.delete(name)
+    return _credentials_view()

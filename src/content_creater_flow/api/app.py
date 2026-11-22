@@ -13,6 +13,7 @@ from content_creater_flow.api.routes import (
 )
 from content_creater_flow.api.security import require_api_key
 from content_creater_flow.api.settings import settings_router
+from content_creater_flow.config import credentials
 from content_creater_flow.jobs import service
 from content_creater_flow.persistence import engine
 
@@ -26,6 +27,10 @@ async def lifespan(_: FastAPI):
     # Connect first so a bad DATABASE_URL stops startup with a clear error.
     engine.get_engine()
     log.info("Database: %s", engine.describe())
+    try:
+        credentials.load_into_environ()  # keys saved from the dashboard, decrypted into memory
+    except Exception as exc:  # noqa: BLE001 - the app still starts; keys from .env keep working
+        log.warning("Could not load the saved API keys (%s: %s)", type(exc).__name__, exc)
     interrupted = service.mark_interrupted_jobs()
     if interrupted:
         log.warning("Marked %d interrupted job(s) as failed; they can be resumed", interrupted)

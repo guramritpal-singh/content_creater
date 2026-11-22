@@ -1,6 +1,7 @@
 """Step-level progress for a job, stored in the database (job_steps table)."""
 
 from content_creater_flow.persistence import repository
+from content_creater_flow.services import cancel
 
 STEP_LABELS = {
     "research": "Researching the topic",
@@ -64,6 +65,7 @@ class Progress:
         return self.status(key) == "done"
 
     def start(self, key: str, detail: str | None = None) -> None:
+        cancel.check(self.job_id)  # every step and scene starts here, so this is where a stop lands
         repository.set_step(self.job_id, key, "running", detail)
 
     def done(self, key: str, detail: str | None = None) -> None:

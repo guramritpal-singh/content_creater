@@ -28,11 +28,14 @@ voiceover:
 visuals:
   # What a job uses when it does not choose:
   #   plain      a plain colored background
-  #   stock      stock footage from Pexels (needs PEXELS_API_KEY)
+  #   stock      stock footage from Pexels or Pixabay (needs PEXELS_API_KEY or PIXABAY_API_KEY)
   #   own        your own clips from footage_folder, matched to scenes by number
   #   ai_image   an AI-generated picture per scene, slowly zoomed (Ken Burns)
   #   ai_video   an AI-generated video clip per scene (slower and costs more)
-  default: stock
+  default: plain
+
+  stock_source: auto        # auto, pexels or pixabay. auto uses Pexels if PEXELS_API_KEY is set,
+                            # otherwise Pixabay if PIXABAY_API_KEY is set.
 
   footage_folder: null      # For the "own" mode: a folder on this machine holding one clip or picture
                             # per scene, named by scene number: scene_01.mp4, scene_2.mov, 3.png ...
@@ -72,7 +75,7 @@ video:
   fps: 30                   # 1 to 60
   background_color: "#0f172a"   # Used when a scene has no stock footage.
 
-  # Stock footage needs PEXELS_API_KEY in .env. Set false to never use it, even if the key is set.
+  # Stock footage needs PEXELS_API_KEY or PIXABAY_API_KEY in .env. Set false to never use it, even if the key is set.
   stock_footage: true
   footage_brightness: -0.08     # -1 to 1. Slightly darker footage keeps the captions readable.
 

@@ -16,6 +16,7 @@ from content_creater_flow.flows import ContentFlow
 from content_creater_flow.jobs.models import JobRequest
 from content_creater_flow.persistence import repository
 from content_creater_flow.persistence.schema import jobs as jobs_table
+from content_creater_flow.services import cancel
 from content_creater_flow.services.progress import GATES, Progress, labelled_steps, plan_steps
 
 JOBS_DIR = Path(os.getenv("JOBS_DIR", "output/jobs")).resolve()
@@ -102,8 +103,11 @@ def get_job(job_id: str) -> dict:
     job["steps"] = steps
     job["files"] = list_files(job_id)
     job["awaiting_step"] = _waiting_gate(steps) if job["status"] == "awaiting_approval" else None
-    job["resumable"] = job["status"] == "failed"
-    job["resume_from"] = _resume_from(steps) if job["status"] == "failed" else None
+    resumable = job["status"] in ("failed", "cancelled")
+    job["resumable"] = resumable
+    job["resume_from"] = _resume_from(steps) if resumable else None
+    # A stop has been asked for and the job is finishing the step or scene it is on.
+    job["stopping"] = job["status"] in ("queued", "running") and cancel.requested(job_id)
     return job
 
 
@@ -115,7 +119,7 @@ def _resolve_visuals(requested: str) -> str:
         return load_settings().visuals.default
     except SettingsError as exc:  # the job will fail clearly when it needs the settings
         log.warning("Using stock footage as the default: %s", exc)
-        return "stock"
+        return "plain"
 
 
 def create_job(request: JobRequest, start: bool = True) -> dict:
@@ -193,18 +197,43 @@ def finish_job(job_id: str) -> dict:
     return get_job(job_id)
 
 
+def stop_job(job_id: str) -> dict:
+    """Stop a job. One that is waiting (queued or at an approval) stops at once. One that is running
+    stops at the next safe point, after the step or scene it is on; what it finished is kept, and it
+    can be resumed."""
+    for _ in range(2):  # a queued job may start running between looking and acting
+        status = _require(job_id)["status"]
+        if status in ("queued", "awaiting_approval"):
+            if repository.transition(job_id, {status}, "cancelled", finished_at=repository.utcnow()):
+                repository.reset_unfinished_steps(job_id)
+                _jlog(job_id).info("Stopped by request while %s", status.replace("_", " "))
+                return get_job(job_id)
+            continue
+        if status == "running":
+            cancel.request(job_id)
+            _jlog(job_id).info("Stop requested; the job will stop after its current step or scene")
+            return get_job(job_id)
+        break
+    raise InvalidJobState(
+        f"Job is {_require(job_id)['status']}; only a queued, running or waiting job can be stopped"
+    )
+
+
 def resume_job(job_id: str, start: bool = True) -> dict:
-    """Continue a failed job from its first unfinished step; finished steps are not repeated."""
+    """Continue a failed or stopped job from its first unfinished step; finished steps are not repeated."""
     _require(job_id)
+    cancel.clear(job_id)
     if not repository.transition(
         job_id,
-        {"failed"},
+        {"failed", "cancelled"},
         "queued",
         error=None,
         finished_at=None,
         resume_count=jobs_table.c.resume_count + 1,
     ):
-        raise InvalidJobState(f"Job is {_require(job_id)['status']}, only failed jobs can be resumed")
+        raise InvalidJobState(
+            f"Job is {_require(job_id)['status']}, only failed or stopped jobs can be resumed"
+        )
     repository.reset_unfinished_steps(job_id)
     resumed = get_job(job_id)
     _jlog(job_id).info(
@@ -226,7 +255,9 @@ def run_job(job_id: str) -> None:
     job = repository.get_job(job_id)
     if job is None:
         return
-    repository.mark_running(job_id)
+    if not repository.mark_running(job_id):  # stopped while it was waiting its turn
+        cancel.clear(job_id)
+        return
     # Every log line from here on, in any module or thread the job uses, belongs to this job.
     with logs.job_context(job_id):
         started = time.monotonic()
@@ -247,9 +278,18 @@ def run_job(job_id: str) -> None:
                 )
                 log.info("Job completed (%.1fs this run)", time.monotonic() - started)
         except Exception as exc:  # noqa: BLE001 - report any failure on the job
+            if cancel.requested(job_id):  # whatever surfaced, it is because the job was stopped
+                repository.reset_unfinished_steps(job_id)  # the step it was on goes back to pending
+                repository.update_job(
+                    job_id, status="cancelled", error=None, finished_at=repository.utcnow()
+                )
+                log.info("Job stopped by request after %.1fs; finished steps are kept", time.monotonic() - started)
+                return
             message = f"{type(exc).__name__}: {exc}"
             log.exception("Job failed after %.1fs: %s", time.monotonic() - started, message)
             Progress(job_id).fail_running(message)
             repository.update_job(
                 job_id, status="failed", error=message, finished_at=repository.utcnow()
             )
+        finally:
+            cancel.clear(job_id)

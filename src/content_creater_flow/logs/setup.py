@@ -25,10 +25,12 @@ _SECRET_ENV = (
     "ELEVENLABS_API_KEY",
     "ANTHROPIC_API_KEY",
     "PEXELS_API_KEY",
+    "PIXABAY_API_KEY",
     "FAL_KEY",
     "REPLICATE_API_TOKEN",
     "LLM_API_KEY",
     "API_KEY",
+    "CREDENTIALS_KEY",
 )
 
 _job_dir_resolver: Callable[[str], Path] | None = None

@@ -82,14 +82,18 @@ def update_job(job_id: str, **values: Any) -> None:
         conn.execute(update(jobs).where(jobs.c.id == job_id).values(**values))
 
 
-def mark_running(job_id: str) -> None:
-    """status=running; started_at is set on the first run only (resumes keep it)."""
+def mark_running(job_id: str) -> bool:
+    """status=running; started_at is set on the first run only (resumes keep it).
+
+    False if the job is no longer queued or running (for example it was stopped while waiting).
+    """
     with get_engine().begin() as conn:
-        conn.execute(
+        result = conn.execute(
             update(jobs)
-            .where(jobs.c.id == job_id)
+            .where(jobs.c.id == job_id, jobs.c.status.in_(["queued", "running"]))
             .values(status="running", started_at=func.coalesce(jobs.c.started_at, utcnow()))
         )
+        return result.rowcount == 1
 
 
 def transition(job_id: str, allowed: Iterable[str], to_status: str, **values: Any) -> bool:

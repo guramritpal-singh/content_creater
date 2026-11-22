@@ -7,7 +7,7 @@ from content_creater_flow.services.progress import plan_steps
 
 @pytest.fixture
 def overview(monkeypatch):
-    for name in ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "PEXELS_API_KEY", "ANTHROPIC_API_KEY"):
+    for name in ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "PEXELS_API_KEY", "PIXABAY_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     return describe()
 
@@ -63,14 +63,14 @@ def test_service_settings_reflect_configuration_without_leaking_keys(monkeypatch
     nodes = {n["key"]: n for n in overview["pipeline"]}
     assert nodes["voiceover"]["settings"]["Voice ID"] == "voice123"
     assert nodes["voiceover"]["settings"]["API key"] == "set"
-    assert nodes["video"]["settings"]["Stock footage (Pexels)"] == "on"
+    assert nodes["video"]["settings"]["Stock footage (Pexels / Pixabay)"] == "on"
     assert "secret" not in str(overview)
 
 
 def test_missing_keys_are_reported(overview):
     nodes = {n["key"]: n for n in overview["pipeline"]}
     assert "missing" in nodes["voiceover"]["settings"]["API key"]
-    assert nodes["video"]["settings"]["Stock footage (Pexels)"].startswith("off")
+    assert nodes["video"]["settings"]["Stock footage (Pexels / Pixabay)"].startswith("off")
 
 
 def test_pipeline_endpoint(client, monkeypatch):

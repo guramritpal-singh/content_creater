@@ -385,7 +385,7 @@ def test_stock_with_no_matching_clip_or_keywords_is_an_error(net, scene, tmp_pat
 
 def test_stock_without_a_key_is_unavailable(scene, tmp_path, monkeypatch):
     monkeypatch.delenv("PEXELS_API_KEY", raising=False)
-    assert StockProvider(PipelineSettings()).unavailable_reason() == "PEXELS_API_KEY is not set"
+    assert StockProvider(settings(stock_source="pexels")).unavailable_reason() == "PEXELS_API_KEY is not set"
 
 
 # ---- the generator: fallbacks, cap, resume -------------------------------------------------
@@ -553,3 +553,86 @@ def test_secrets_are_redacted_from_logs():
     from content_creater_flow.logs import setup
 
     assert {"FAL_KEY", "REPLICATE_API_TOKEN"} <= set(setup._SECRET_ENV)
+
+
+# ---- Pixabay stock footage ------------------------------------------------------------------
+
+PIXABAY = "https://pixabay.com/api/videos/"
+
+
+def pixabay_hit(**sizes) -> dict:
+    return {"videos": {name: {"url": f"https://cdn.pixabay.com/{name}.mp4", "width": w, "height": h}
+                       for name, (w, h) in sizes.items()}}
+
+
+@pytest.fixture
+def only_pixabay(monkeypatch):
+    monkeypatch.delenv("PEXELS_API_KEY", raising=False)
+    monkeypatch.setenv("PIXABAY_API_KEY", "pix-secret")
+
+
+def test_pixabay_search_and_download(net, only_pixabay, scene, tmp_path):
+    net.on("GET", PIXABAY, Response(200, {"hits": [pixabay_hit(large=(3840, 2160), medium=(1920, 1080), small=(1280, 720))]}))
+    net.on("GET", "https://cdn.pixabay.com/", Response(content=b"clip", content_type="video/mp4"))
+    visual = StockProvider(PipelineSettings()).generate(scene, tmp_path)
+    assert (visual.kind, visual.provider, visual.model, visual.path.name) == ("video", "stock", "pixabay", "scene_03.mp4")
+    search = net.to("pixabay.com/api/videos")[0]
+    assert search["params"]["q"] == "robot wave" and search["params"]["key"] == "pix-secret"
+    assert net.to("cdn.pixabay.com")[0]["url"].endswith("/medium.mp4")  # 1920 wide beats 4K
+
+
+def test_pixabay_takes_the_smallest_file_that_is_at_least_hd(net, only_pixabay, scene, tmp_path):
+    net.on("GET", PIXABAY, Response(200, {"hits": [pixabay_hit(large=(3840, 2160), medium=(2560, 1440), small=(960, 540))]}))
+    net.on("GET", "https://cdn.pixabay.com/", Response(content=b"c", content_type="video/mp4"))
+    StockProvider(PipelineSettings()).generate(scene, tmp_path)
+    assert net.to("cdn.pixabay.com")[0]["url"].endswith("/medium.mp4")
+
+
+def test_pixabay_skips_portrait_and_tiny_files_and_reports_no_match(net, only_pixabay, scene, tmp_path):
+    net.on("GET", PIXABAY, Response(200, {"hits": [pixabay_hit(large=(1080, 1920), small=(640, 360)), {"videos": {}}]}))
+    with pytest.raises(VisualError, match="Pixabay had no suitable clip"):
+        StockProvider(PipelineSettings()).generate(scene, tmp_path)
+
+
+def test_pixabay_errors_are_reported(net, only_pixabay, scene, tmp_path):
+    net.on("GET", PIXABAY, Response(400, {}))
+    with pytest.raises(VisualError, match="Pixabay answered 400"):
+        StockProvider(PipelineSettings()).generate(scene, tmp_path)
+
+
+def test_auto_prefers_pexels_when_both_keys_are_set(monkeypatch):
+    monkeypatch.setenv("PEXELS_API_KEY", "a")
+    monkeypatch.setenv("PIXABAY_API_KEY", "b")
+    assert StockProvider(PipelineSettings())._chosen() == "pexels"
+    assert StockProvider(settings(stock_source="pixabay"))._chosen() == "pixabay"
+
+
+def test_an_explicit_source_needs_its_own_key(monkeypatch):
+    monkeypatch.delenv("PEXELS_API_KEY", raising=False)
+    monkeypatch.setenv("PIXABAY_API_KEY", "b")
+    assert StockProvider(settings(stock_source="pexels")).unavailable_reason() == "PEXELS_API_KEY is not set"
+    assert StockProvider(PipelineSettings()).unavailable_reason() is None  # auto finds Pixabay
+
+
+def test_stock_without_any_key_names_both(monkeypatch):
+    monkeypatch.delenv("PEXELS_API_KEY", raising=False)
+    monkeypatch.delenv("PIXABAY_API_KEY", raising=False)
+    assert StockProvider(PipelineSettings()).unavailable_reason() == "neither PEXELS_API_KEY nor PIXABAY_API_KEY is set"
+
+
+def test_a_key_in_a_url_never_ends_up_in_error_messages(monkeypatch, scene, tmp_path):
+    monkeypatch.delenv("PEXELS_API_KEY", raising=False)
+    monkeypatch.setenv("PIXABAY_API_KEY", "pix-secret")
+
+    def boom(*a, **k):
+        raise http.requests.ConnectionError("HTTPSConnectionPool: /api/videos/?key=pix-secret&q=robot failed")
+
+    monkeypatch.setattr(http.requests, "request", boom)
+    monkeypatch.setattr(http, "sleep", lambda s: None)
+    with pytest.raises(VisualError) as caught:
+        StockProvider(PipelineSettings()).generate(scene, tmp_path)
+    assert "pix-secret" not in str(caught.value) and "key=***" in str(caught.value)
+
+
+def test_plain_is_the_default_visuals_mode():
+    assert PipelineSettings().visuals.default == "plain"

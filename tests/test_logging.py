@@ -1,5 +1,6 @@
 import logging
 import subprocess
+from types import SimpleNamespace
 import threading
 
 import pytest
@@ -270,8 +271,8 @@ def test_logs_endpoint_validates_and_protects(client, monkeypatch):
 def test_the_claude_cli_calls_are_logged_with_sizes_and_timing(monkeypatch):
     monkeypatch.setattr(claude_cli, "find_claude_cli", lambda: "claude")
     monkeypatch.setattr(
-        claude_cli.subprocess, "run",
-        lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout='{"result": "hello there", "usage": {}}', stderr=""),
+        ClaudeCodeLLM, "_run",
+        lambda *a, **k: SimpleNamespace(stdout='{"result": "hello there", "usage": {}}', stderr="", returncode=0),
     )
     job_id = new_job()
     with logs.job_context(job_id):
@@ -285,8 +286,8 @@ def test_the_claude_cli_calls_are_logged_with_sizes_and_timing(monkeypatch):
 def test_a_failing_claude_call_is_logged_as_an_error(monkeypatch):
     monkeypatch.setattr(claude_cli, "find_claude_cli", lambda: "claude")
     monkeypatch.setattr(
-        claude_cli.subprocess, "run",
-        lambda *a, **k: subprocess.CompletedProcess(a, 1, stdout='{"is_error": true, "result": "rate limited"}', stderr=""),
+        ClaudeCodeLLM, "_run",
+        lambda *a, **k: SimpleNamespace(stdout='{"is_error": true, "result": "rate limited"}', stderr="", returncode=1),
     )
     job_id = new_job()
     with logs.job_context(job_id), pytest.raises(RuntimeError):

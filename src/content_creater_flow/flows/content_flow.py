@@ -40,7 +40,7 @@ class ContentState(BaseModel):
     voiceover: bool = True
     make_video: bool = True
     require_approval: bool = False
-    visuals: str = "stock"
+    visuals: str = "plain"
     research: str = ""
     script: str = ""
     storyboard: Storyboard | None = None

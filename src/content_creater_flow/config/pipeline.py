@@ -122,7 +122,8 @@ class ReplicateSettings(_Section):
 
 
 class VisualsSettings(_Section):
-    default: VisualsMode = "stock"
+    default: VisualsMode = "plain"
+    stock_source: Literal["auto", "pexels", "pixabay"] = "auto"
     footage_folder: str | None = None  # your own clips, named by scene number
     provider: Literal["fal", "replicate"] = "fal"
     style: str | None = Field(None, max_length=300)
