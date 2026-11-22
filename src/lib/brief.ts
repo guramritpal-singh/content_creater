@@ -4,11 +4,11 @@ export type VisualsMode = "default" | "plain" | "stock" | "own" | "ai_image" | "
 
 export const VISUALS_OPTIONS: { value: VisualsMode; label: string }[] = [
   { value: "default", label: "Pipeline default" },
-  { value: "stock", label: "Stock footage (Pexels)" },
-  { value: "own", label: "My footage (clips named by scene number)" },
-  { value: "ai_image", label: "AI images (one per scene)" },
-  { value: "ai_video", label: "AI video clips (slower, costs more)" },
-  { value: "plain", label: "Plain background" },
+  { value: "plain", label: "Plain background (free)" },
+  { value: "own", label: "My footage (free, clips named by scene number)" },
+  { value: "stock", label: "Stock footage (free, Pexels or Pixabay)" },
+  { value: "ai_image", label: "AI images (paid, one per scene)" },
+  { value: "ai_video", label: "AI video clips (paid, slower, costs more)" },
 ];
 
 export interface Brief {

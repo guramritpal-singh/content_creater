@@ -19,14 +19,19 @@ const BOX = "space-y-3 rounded-md border border-slate-200 p-4 dark:border-slate-
 
 const MODES: { value: Mode; title: string; text: string }[] = [
   {
-    value: "stock",
-    title: "Stock footage",
-    text: "Free stock videos from Pexels, chosen from each scene's keywords.",
+    value: "plain",
+    title: "Plain background",
+    text: "Just a solid colour behind the captions. Nothing to set up.",
   },
   {
     value: "own",
     title: "My footage",
     text: "Your own clips or pictures, one per scene, taken from a folder you choose.",
+  },
+  {
+    value: "stock",
+    title: "Stock footage",
+    text: "Free stock videos from Pexels or Pixabay, chosen from each scene's keywords.",
   },
   {
     value: "ai_image",
@@ -38,11 +43,12 @@ const MODES: { value: Mode; title: string; text: string }[] = [
     title: "AI video",
     text: "A generated video clip for every scene. Slower, and costs more per scene.",
   },
-  {
-    value: "plain",
-    title: "Plain background",
-    text: "Just a solid colour behind the captions. Nothing to set up.",
-  },
+];
+
+/** Free options first; the AI options are billed by the provider per image or clip. */
+const GROUPS: { title: string; note: string; modes: Mode[] }[] = [
+  { title: "Free", note: "no per-video cost", modes: ["plain", "own", "stock"] },
+  { title: "Paid", note: "billed by fal.ai or Replicate", modes: ["ai_image", "ai_video"] },
 ];
 
 const json = (value: unknown) => JSON.stringify(value ?? {}, null, 2);
@@ -106,8 +112,14 @@ export default function VisualsSettingsForm({ view }: { view: SettingsView }) {
         <p className={HINT}>
           This is the default for new jobs. A job can still choose differently when you create it.
         </p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {MODES.map((m) => (
+        {GROUPS.map((g) => (
+          <div key={g.title} className="space-y-2 pt-1">
+            <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+              {g.title}
+              <span className="ml-2 font-normal tracking-normal normal-case">{g.note}</span>
+            </h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+          {MODES.filter((m) => g.modes.includes(m.value)).map((m) => (
             <label
               key={m.value}
               className={`flex cursor-pointer gap-3 rounded-md border p-3 text-sm ${
@@ -130,17 +142,29 @@ export default function VisualsSettingsForm({ view }: { view: SettingsView }) {
               </span>
             </label>
           ))}
-        </div>
+            </div>
+          </div>
+        ))}
       </fieldset>
 
       {/* 2. Settings for the chosen option only */}
       <div className={`${BOX} ${only(mode === "stock")}`}>
         <h3 className="text-sm font-medium">Stock footage</h3>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Nothing to configure here. Pexels needs an API key in the backend&apos;s{" "}
-          <code className="font-mono">.env</code>; without one every scene uses the fallback
-          below. <KeyBadge name={view.key_names.stock} isSet={view.keys.stock} />
+          Needs a free API key from Pexels or Pixabay in the backend&apos;s{" "}
+          <code className="font-mono">.env</code>. Without one, every scene uses the fallback below.
         </p>
+        <Field label="Which site" hint="Automatic uses Pexels if its key is set, otherwise Pixabay.">
+          <select name="stock_source" defaultValue={v.stock_source} className={INPUT}>
+            <option value="auto">Automatic (whichever key is set)</option>
+            <option value="pexels">Pexels</option>
+            <option value="pixabay">Pixabay</option>
+          </select>
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          <KeyBadge name={view.key_names.stock} isSet={view.keys.stock} />
+          <KeyBadge name={view.key_names.pixabay} isSet={view.keys.pixabay} />
+        </div>
       </div>
 
       <div className={`${BOX} ${only(mode === "own")}`}>

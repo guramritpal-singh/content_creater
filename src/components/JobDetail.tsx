@@ -9,6 +9,7 @@ import ResumeButton from "@/components/ResumeButton";
 import ReviewPanel from "@/components/ReviewPanel";
 import StatusBadge from "@/components/StatusBadge";
 import StepList from "@/components/StepList";
+import StopButton from "@/components/StopButton";
 import VisualsGallery from "@/components/VisualsGallery";
 import { getJob } from "@/lib/api";
 import { fileUrl } from "@/lib/files";
@@ -58,6 +59,14 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
               {job.request.notes}
             </p>
           </details>
+        )}
+
+        {(job.status === "queued" || job.status === "running") && <StopButton job={job} />}
+
+        {job.status === "cancelled" && (
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            You stopped this job. Everything it finished is kept, and you can continue below.
+          </p>
         )}
 
         {job.resumable && <ResumeButton job={job} />}

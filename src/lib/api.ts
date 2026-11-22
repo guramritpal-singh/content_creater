@@ -7,7 +7,8 @@ export type JobStatus =
   | "awaiting_approval"
   | "completed"
   | "failed"
-  | "rejected";
+  | "rejected"
+  | "cancelled";
 
 export type StepStatus = "pending" | "running" | "done" | "skipped" | "failed";
 
@@ -44,7 +45,9 @@ export interface Job {
   /** While awaiting approval: "review" (the draft) or "audio_review" (the audio, before the video). */
   awaiting_step?: string | null;
   resume_count?: number;
-  /** Only on the detail response: true for failed jobs. */
+  /** Only on the detail response: a stop was asked for and the job is finishing its current step. */
+  stopping?: boolean;
+  /** Only on the detail response: true for failed or stopped jobs. */
   resumable?: boolean;
   /** Key of the step a resume would continue from. */
   resume_from?: string | null;
@@ -173,7 +176,7 @@ export async function getJobText(id: string, path: string): Promise<string | nul
  */
 export async function decideJob(
   id: string,
-  decision: "approve" | "reject" | "finish" | "resume",
+  decision: "approve" | "reject" | "finish" | "resume" | "stop",
 ): Promise<string | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/jobs/${encodeURIComponent(id)}/${decision}`, {
@@ -248,3 +251,44 @@ async function settingsCall(method: "GET" | "PUT" | "DELETE", body?: unknown): P
 export const getSettings = () => settingsCall("GET");
 export const saveVisualsSettings = (values: unknown) => settingsCall("PUT", values);
 export const resetVisualsSettings = () => settingsCall("DELETE");
+
+// ---- API keys saved in the database (values are write-only: they are never returned) -------
+
+type CredentialsResult = {
+  view: import("@/lib/settings").CredentialsView | null;
+  error: string | null;
+};
+
+async function credentialsCall(
+  method: "GET" | "PUT" | "DELETE",
+  name?: string,
+  value?: string,
+): Promise<CredentialsResult> {
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/settings/credentials${name ? `/${encodeURIComponent(name)}` : ""}`,
+      {
+        method,
+        headers: apiHeaders(value !== undefined ? { "Content-Type": "application/json" } : {}),
+        body: value !== undefined ? JSON.stringify({ value }) : undefined,
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (res.status === 404) {
+      return { view: null, error: "This version of the API has no key settings. Restart the backend (uv run serve)." };
+    }
+    if (res.status === 422) {
+      const data = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+      return { view: null, error: typeof data?.detail === "string" ? data.detail : "That key is not valid." };
+    }
+    if (!res.ok) return { view: null, error: `API returned ${res.status}` };
+    return { view: (await res.json()) as CredentialsResult["view"], error: null };
+  } catch {
+    return { view: null, error: `Cannot reach the API at ${API_BASE_URL}` };
+  }
+}
+
+export const getCredentials = () => credentialsCall("GET");
+export const saveCredential = (name: string, value: string) => credentialsCall("PUT", name, value);
+export const deleteCredential = (name: string) => credentialsCall("DELETE", name);

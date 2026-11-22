@@ -10,6 +10,7 @@ export interface ModelSettings {
 export interface VisualsSettings {
   default: "plain" | "stock" | "own" | "ai_image" | "ai_video";
   footage_folder: string | null;
+  stock_source: "auto" | "pexels" | "pixabay";
   provider: "fal" | "replicate";
   style: string | null;
   fallback: "stock" | "plain" | "fail";
@@ -26,18 +27,18 @@ export interface SettingsView {
   file: VisualsSettings; // what pipeline.yaml says
   overrides: Record<string, unknown>; // what was saved from the Settings page
   footage: { folder: string | null; problem: string | null; scenes: number[] };
-  keys: { fal: boolean; replicate: boolean; stock: boolean };
-  key_names: { fal: string; replicate: string; stock: string };
+  keys: { fal: boolean; replicate: boolean; stock: boolean; pixabay: boolean };
+  key_names: { fal: string; replicate: string; stock: string; pixabay: string };
   config_file: string;
   error: string | null;
 }
 
 export const MODE_LABEL: Record<VisualsSettings["default"], string> = {
-  stock: "Stock footage",
+  plain: "Plain background",
   own: "My footage",
+  stock: "Stock footage",
   ai_image: "AI images",
   ai_video: "AI video",
-  plain: "Plain background",
 };
 
 export const PROVIDER_LABEL: Record<VisualsSettings["provider"], string> = {
@@ -54,4 +55,16 @@ export function describeVisuals(v: VisualsSettings): string {
   }
   if (v.default === "own") return `My footage (${v.footage_folder ?? "no folder set"})`;
   return MODE_LABEL[v.default];
+}
+
+export interface CredentialRow {
+  name: string;
+  purpose: string;
+  set: boolean;
+  source: "database" | "env" | null;
+}
+
+export interface CredentialsView {
+  keys: CredentialRow[];
+  api_protected: boolean;
 }

@@ -1,12 +1,13 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import VisualsSettingsForm from "@/components/VisualsSettingsForm";
-import { getSettings } from "@/lib/api";
+import { getCredentials, getSettings } from "@/lib/api";
 import { describeVisuals } from "@/lib/settings";
 
 export const metadata = { title: "Settings · Content Studio" };
 
 async function Loader() {
-  const { view, error } = await getSettings();
+  const [{ view, error }, { view: keys }] = await Promise.all([getSettings(), getCredentials()]);
   if (error || !view) {
     return (
       <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
@@ -33,11 +34,29 @@ async function Loader() {
             Currently: <strong>{describeVisuals(view.visuals)}</strong>. This is what the video
             shows behind the narration. Values saved here are kept in the database and win over{" "}
             <code className="font-mono">{view.config_file}</code>, which is left as it is. API keys
-            stay in the backend&apos;s <code className="font-mono">.env</code>.
+            have their own page.
           </p>
         </div>
         <VisualsSettingsForm view={view} />
       </section>
+
+      <Link
+        href="/settings/keys"
+        className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/50"
+      >
+        <span>
+          <span className="block font-semibold">API keys</span>
+          <span className="block text-sm text-slate-500 dark:text-slate-400">
+            ElevenLabs, Pexels, Pixabay, fal.ai, Replicate and Anthropic.
+            {keys
+              ? ` ${keys.keys.filter((k) => k.set).length} of ${keys.keys.length} are set.`
+              : ""}
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-slate-400">
+          →
+        </span>
+      </Link>
     </div>
   );
 }

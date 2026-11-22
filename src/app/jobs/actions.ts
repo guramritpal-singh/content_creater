@@ -66,7 +66,7 @@ export async function rerunJobAction(id: string): Promise<FormState> {
 /** Bound to a job id in the detail page: `action={decideJobAction.bind(null, id, "approve")}`. */
 export async function decideJobAction(
   id: string,
-  decision: "approve" | "reject" | "finish" | "resume",
+  decision: "approve" | "reject" | "finish" | "resume" | "stop",
 ): Promise<void> {
   await decideJob(id, decision);
   refresh();

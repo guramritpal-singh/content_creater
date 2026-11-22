@@ -1,7 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { resetVisualsSettings, saveVisualsSettings } from "@/lib/api";
+import {
+  deleteCredential,
+  resetVisualsSettings,
+  saveCredential,
+  saveVisualsSettings,
+} from "@/lib/api";
 import type { VisualsSettings } from "@/lib/settings";
 
 export interface SettingsState {
@@ -41,6 +46,7 @@ export async function saveVisualsAction(
       provider: text("provider") as VisualsSettings["provider"],
       style: text("style") || null,
       footage_folder: text("footage_folder") || null,
+      stock_source: text("stock_source") as VisualsSettings["stock_source"],
       fallback: text("fallback") as VisualsSettings["fallback"],
       max_ai_scenes: Number(text("max_ai_scenes")),
       image_motion: text("image_motion") as VisualsSettings["image_motion"],
@@ -61,6 +67,26 @@ export async function saveVisualsAction(
 
 export async function resetVisualsAction(): Promise<SettingsState> {
   const { error } = await resetVisualsSettings();
+  if (error) return { error, saved: false };
+  refresh();
+  return { error: null, saved: true };
+}
+
+export async function saveCredentialAction(
+  name: string,
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const value = String(formData.get("value") ?? "").trim();
+  if (!value) return { error: "Paste the key first.", saved: false };
+  const { error } = await saveCredential(name, value);
+  if (error) return { error, saved: false };
+  refresh();
+  return { error: null, saved: true };
+}
+
+export async function deleteCredentialAction(name: string): Promise<SettingsState> {
+  const { error } = await deleteCredential(name);
   if (error) return { error, saved: false };
   refresh();
   return { error: null, saved: true };

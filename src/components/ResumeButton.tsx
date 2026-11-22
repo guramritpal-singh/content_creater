@@ -1,7 +1,7 @@
 import { decideJobAction } from "@/app/jobs/actions";
 import type { Job } from "@/lib/api";
 
-/** Continues a failed job from the step that failed; finished steps are not repeated. */
+/** Continues a failed or stopped job from its first unfinished step; finished steps are not repeated. */
 export default function ResumeButton({ job }: { job: Job }) {
   const from = job.steps?.find((s) => s.key === job.resume_from);
 
