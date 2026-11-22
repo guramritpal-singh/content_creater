@@ -95,6 +95,15 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
           </p>
         )}
 
+        {job.status === "completed" && video && (
+          <Link
+            href={`/publish/${job.id}`}
+            className="inline-flex w-fit items-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700"
+          >
+            Publish this video →
+          </Link>
+        )}
+
         {job.resumable && <ResumeButton job={job} />}
 
         {!active && job.status !== "awaiting_approval" && <RerunButton jobId={job.id} />}

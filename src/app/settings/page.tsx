@@ -41,6 +41,21 @@ async function Loader() {
       </section>
 
       <Link
+        href="/settings/connectors"
+        className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/50"
+      >
+        <span>
+          <span className="block font-semibold">Connectors</span>
+          <span className="block text-sm text-slate-500 dark:text-slate-400">
+            Sign-in details for publishing: YouTube now, TikTok and Instagram later.
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-slate-400">
+          →
+        </span>
+      </Link>
+
+      <Link
         href="/settings/keys"
         className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/50"
       >

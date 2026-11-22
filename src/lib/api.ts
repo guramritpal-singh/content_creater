@@ -338,3 +338,57 @@ export async function saveChat(
 export async function deleteSavedChat(id: string): Promise<void> {
   await chatsFetch(`/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
+
+// ---- Publish ---------------------------------------------------------------------------------
+
+import type {
+  Connector,
+  PlatformStatus,
+  PublicationSummary,
+  PublishDetail,
+  PublishOverview,
+} from "@/lib/publish";
+
+async function publishCall<T>(
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  body?: unknown,
+): Promise<{ data: T | null; error: string | null; notFound?: boolean }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers: apiHeaders(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.status === 404) return { data: null, error: "Not found", notFound: true };
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+      return {
+        data: null,
+        error: typeof detail?.detail === "string" ? detail.detail : `API returned ${res.status}`,
+      };
+    }
+    return { data: (await res.json().catch(() => ({}))) as T, error: null };
+  } catch {
+    return { data: null, error: `Cannot reach the API at ${API_BASE_URL}` };
+  }
+}
+
+export const getPublishOverview = () => publishCall<PublishOverview>("GET", "/publish");
+export const getPublishDetail = (jobId: string) =>
+  publishCall<PublishDetail>("GET", `/publish/jobs/${encodeURIComponent(jobId)}`);
+export const getPlatforms = () => publishCall<PlatformStatus[]>("GET", "/publish/platforms");
+export const createPublications = (jobId: string, body: unknown) =>
+  publishCall<PublicationSummary[]>("POST", `/publish/jobs/${encodeURIComponent(jobId)}`, body);
+export const retryPublication = (id: string) =>
+  publishCall<PublicationSummary>("POST", `/publish/publications/${encodeURIComponent(id)}/retry`);
+export const startConnect = (name: string, returnTo: string) =>
+  publishCall<{ url: string }>(
+    "POST",
+    `/publish/platforms/${encodeURIComponent(name)}/connect?return_to=${encodeURIComponent(returnTo)}`,
+  );
+export const disconnectPlatform = (name: string) =>
+  publishCall<unknown>("DELETE", `/publish/platforms/${encodeURIComponent(name)}/connection`);
+export const getConnectors = () => publishCall<Connector[]>("GET", "/settings/connectors");
