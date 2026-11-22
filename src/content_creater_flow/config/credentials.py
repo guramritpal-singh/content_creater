@@ -10,6 +10,7 @@ set it. Keeping it out of the database means a copy of the database alone does n
 Do not commit or share that file. If it is lost, saved keys cannot be read and must be entered again.
 """
 
+import json
 import logging
 import os
 from pathlib import Path
@@ -29,6 +30,12 @@ NAMES: dict[str, str] = {
     "REPLICATE_API_TOKEN": "AI images and video (Replicate)",
     "ANTHROPIC_API_KEY": "Claude API (without it the Claude Code CLI is used)",
 }
+# OAuth clients for the publishing platforms, set on the Settings, Connectors page.
+CONNECTOR_NAMES: dict[str, str] = {
+    "YOUTUBE_CLIENT_ID": "YouTube OAuth client ID",
+    "YOUTUBE_CLIENT_SECRET": "YouTube OAuth client secret",
+}
+ALL: dict[str, str] = {**NAMES, **CONNECTOR_NAMES}
 _PREFIX = "credential:"
 
 _from_env: dict[str, str | None] = {}  # what .env or the shell had, to restore on removal
@@ -63,7 +70,7 @@ def _fernet() -> Fernet:
 
 
 def _check(name: str) -> None:
-    if name not in NAMES:
+    if name not in ALL:
         raise KeyError(name)
 
 
@@ -104,7 +111,7 @@ def delete(name: str) -> None:
 def load_into_environ() -> int:
     """Decrypt every saved key into the process environment. Called when the backend starts."""
     loaded = 0
-    for name in NAMES:
+    for name in ALL:
         token = repository.get_setting(_PREFIX + name)
         if not isinstance(token, str):
             continue
@@ -118,11 +125,12 @@ def load_into_environ() -> int:
     return loaded
 
 
-def status() -> list[dict]:
+def status(names: dict[str, str] | None = None) -> list[dict]:
     """For each key: whether it is set and where from. Never the value."""
-    saved = {name for name in NAMES if repository.get_setting(_PREFIX + name) is not None}
+    names = NAMES if names is None else names
+    saved = {name for name in names if repository.get_setting(_PREFIX + name) is not None}
     rows = []
-    for name, purpose in NAMES.items():
+    for name, purpose in names.items():
         if name in saved and os.getenv(name):
             source = "database"
         elif os.getenv(name):
@@ -131,3 +139,26 @@ def status() -> list[dict]:
             source = None
         rows.append({"name": name, "purpose": purpose, "set": source is not None, "source": source})
     return rows
+
+
+# ---- small encrypted JSON values (OAuth tokens), kept under their own names ------------------------
+
+
+def save_json(key: str, data: dict) -> None:
+    token = _fernet().encrypt(json.dumps(data).encode()).decode()
+    repository.set_setting(_PREFIX + key, token)
+
+
+def load_json(key: str) -> dict | None:
+    token = repository.get_setting(_PREFIX + key)
+    if not isinstance(token, str):
+        return None
+    try:
+        return json.loads(_fernet().decrypt(token.encode()).decode())
+    except (InvalidToken, CredentialError, ValueError):
+        log.warning("Could not decrypt the saved %s; it is ignored. Connect the account again.", key)
+        return None
+
+
+def delete_json(key: str) -> None:
+    repository.delete_setting(_PREFIX + key)

@@ -591,3 +591,26 @@ The dashboard's planning chat saves itself as you go, so a chat can be reopened 
 | DELETE | `/chats/{id}` | Delete it (`204`). A job made from the chat is not affected |
 
 `messages` takes up to 100 items shaped `{"role": "user" | "assistant", "content": "..."}`. The title is the brief's topic once there is one, otherwise the first thing the user said. Unknown ids return `404`. Jobs also keep their own copy of the chat in `request.conversation`, so deleting a chat does not remove it from its job.
+
+## Publishing
+
+Finished videos (a completed job with `video/final.mp4`) can be sent to platforms. YouTube is built; TikTok and Instagram are listed as coming soon. Each platform is a small provider class (`publish/youtube.py` is the model), so adding one means writing one file and listing it in `publish/registry.py`. Uploads run in the background, one at a time. This first version publishes immediately; there is no scheduling.
+
+**Setup (YouTube).** Create an OAuth client in the Google Cloud console (a Web application client, with the YouTube Data API v3 enabled), add the redirect URI shown on the dashboard's Settings, Connectors page, then save the client ID and secret there (`PUT /settings/credentials/YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`; they are encrypted like API keys). Then connect your account on the Publish page, Connections. The redirect URI is `PUBLIC_API_URL` + `/publish/callback/youtube`; `PUBLIC_API_URL` defaults to `http://localhost:8000`, and `WEB_APP_URL` (default `http://localhost:3000`) is where the browser is sent back afterwards. The access this app receives is stored encrypted in the database (`credential:token:youtube`).
+
+| Method | Path | |
+|---|---|---|
+| GET | `/publish` | Finished videos with what was published of each, and the platforms |
+| GET | `/publish/platforms` | Each platform: `available`, `configured` (OAuth client saved), `connected`, `account`, `redirect_uri` |
+| POST | `/publish/platforms/{name}/connect?return_to=` | `{"url": ...}`: the platform's sign-in page. Send the browser there |
+| DELETE | `/publish/platforms/{name}/connection` | Disconnect (also revokes the access at the platform) |
+| GET | `/publish/jobs/{job_id}` | What the publish form needs: `defaults` (title, description, tags read from the packaging step), platforms, earlier uploads. `404` if the job has no finished video |
+| POST | `/publish/jobs/{job_id}` | Publish now. Body: `{"platforms": ["youtube"], "title": "...", "description": "", "tags": [], "visibility": "private" \| "unlisted" \| "public", "made_for_kids": false}`. Returns `202` with one publication per platform |
+| GET | `/publish/publications/{id}` | One upload: `status` (`queued`, `uploading`, `published`, `failed`), `progress`, `external_url`, `error` |
+| POST | `/publish/publications/{id}/retry` | Retry a `failed` upload. YouTube uploads are resumable, so it continues where it stopped |
+| GET | `/publish/callback/{name}` | Where the platform sends the browser after sign-in. Needs no API key; a one-time `state` value protects it |
+| GET | `/settings/connectors` | Each platform's OAuth client fields (set or not, never the values), `redirect_uri` and `setup_url` |
+
+**Errors:** `409` with a message when the platform is not connected or not available yet, or the video is already being sent to it; `422` for invalid fields; `404` for unknown ids. Uploads interrupted by a restart become `failed` and can be retried. Upload progress and results are written to the job's log.
+
+**Limits to know about** (check Google's current rules): the YouTube API has a daily quota; while the Google app is in testing mode the connection may expire after about a week; videos from an unverified API project may be restricted to private; YouTube requires saying whether a video is made for kids.

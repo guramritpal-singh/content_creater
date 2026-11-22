@@ -79,6 +79,7 @@ src/content_creater_flow/
 ├── persistence/        database: schema, engine, JDBC URL parsing, repository
 ├── media/              the production layer: studio.py (orchestrates), audio/ (ElevenLabs),
 │                       visuals/ (stock, fal.ai, Replicate, fallbacks), video/ (ffmpeg assembly)
+├── publish/            publishing finished videos to platforms (YouTube; TikTok and Instagram later)
 ├── services/           step progress tracking
 ├── models/             Scene and Storyboard
 └── tools/              CrewAI tools agents can call (none yet)

@@ -31,6 +31,7 @@ _SECRET_ENV = (
     "LLM_API_KEY",
     "API_KEY",
     "CREDENTIALS_KEY",
+    "YOUTUBE_CLIENT_SECRET",
 )
 
 _job_dir_resolver: Callable[[str], Path] | None = None

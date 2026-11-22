@@ -81,3 +81,27 @@ chats = Table(
     Column("updated_at", DateTime, nullable=False),
     Index("ix_chats_updated_at", "updated_at"),
 )
+
+# A video sent (or being sent) to a platform. One row per attempt to publish a job's video.
+publications = Table(
+    "publications",
+    metadata,
+    Column("id", String(12), primary_key=True),
+    Column("job_id", String(12), nullable=False),
+    Column("platform", String(24), nullable=False),
+    Column("status", String(16), nullable=False),  # queued, uploading, published, failed
+    Column("title", Unicode(200), nullable=False),
+    Column("description", UnicodeText, nullable=False),
+    Column("tags_json", UnicodeText, nullable=False),
+    Column("visibility", String(12), nullable=False),
+    Column("made_for_kids", Boolean, nullable=False, server_default="0"),
+    Column("external_id", String(64)),
+    Column("external_url", Unicode(300)),
+    Column("upload_url", Unicode(1000)),  # where an interrupted upload can be resumed
+    Column("progress", Integer, nullable=False, server_default="0"),
+    Column("error", UnicodeText),
+    Column("created_at", DateTime, nullable=False),
+    Column("updated_at", DateTime, nullable=False),
+    Column("published_at", DateTime),
+    Index("ix_publications_job_id", "job_id"),
+)

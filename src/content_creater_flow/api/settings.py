@@ -5,6 +5,8 @@ import os
 from fastapi import APIRouter, Body, HTTPException
 
 from content_creater_flow.config import credentials, pipeline
+from content_creater_flow.publish import oauth
+from content_creater_flow.publish.types import CATALOG
 from content_creater_flow.media.visuals.own import OwnFootageProvider, scan
 from content_creater_flow.persistence import repository
 
@@ -104,7 +106,7 @@ def get_credentials() -> dict:
 @settings_router.put("/credentials/{name}")
 def save_credential(name: str, body: dict = Body(...)) -> dict:
     """Save a key, encrypted, and use it at once. Body: {"value": "..."}."""
-    if name not in credentials.NAMES:
+    if name not in credentials.ALL:
         raise HTTPException(status_code=404, detail="Unknown key")
     value = body.get("value")
     if not isinstance(value, str):
@@ -119,7 +121,28 @@ def save_credential(name: str, body: dict = Body(...)) -> dict:
 @settings_router.delete("/credentials/{name}")
 def delete_credential(name: str) -> dict:
     """Forget a saved key; a value in .env, if there is one, applies again."""
-    if name not in credentials.NAMES:
+    if name not in credentials.ALL:
         raise HTTPException(status_code=404, detail="Unknown key")
     credentials.delete(name)
     return _credentials_view()
+
+
+# ---- connectors: the OAuth client of each publishing platform ------------------------------------
+
+SETUP_URLS = {"youtube": "https://console.cloud.google.com/apis/credentials"}
+
+
+@settings_router.get("/connectors")
+def get_connectors() -> list[dict]:
+    """Each platform with its OAuth client fields (set or not, never the values) and the redirect
+    address to register in the platform's console. Save the values with PUT /settings/credentials/{name}."""
+    rows = []
+    for entry in CATALOG:
+        prefix = entry["name"].upper() + "_"
+        rows.append({
+            **entry,
+            "fields": [r for r in credentials.status(credentials.CONNECTOR_NAMES) if r["name"].startswith(prefix)],
+            "redirect_uri": oauth.redirect_uri(entry["name"]),
+            "setup_url": SETUP_URLS.get(entry["name"]),
+        })
+    return rows

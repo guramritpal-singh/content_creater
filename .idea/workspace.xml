@@ -4,19 +4,23 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="fa7a592c-3ac5-4b22-9c87-ed49ee97b67b" name="Changes" comment="added stop workflow and Key integration in database">
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/api/chats.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/media/video/captions.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_captions.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_chats.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_job_source.py" afterDir="false" />
+    <list default="true" id="fa7a592c-3ac5-4b22-9c87-ed49ee97b67b" name="Changes" comment="Chat integration">
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/api/publish.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/defaults.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/oauth.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/registry.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/service.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/types.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/youtube.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_publish.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/docs/API.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/API.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/api/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/config/pipeline.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/config/pipeline.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/config/pipeline.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/config/pipeline.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/jobs/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/jobs/models.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/media/video/assemble.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/media/video/assemble.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api/settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/api/settings.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/config/credentials.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/config/credentials.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/logs/setup.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/logs/setup.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/content_creater_flow/persistence/repository.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/persistence/repository.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/content_creater_flow/persistence/schema.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/persistence/schema.py" afterDir="false" />
     </list>
@@ -169,7 +173,15 @@
       <option name="project" value="LOCAL" />
       <updated>1795325755439</updated>
     </task>
-    <option name="localTasksCounter" value="9" />
+    <task id="LOCAL-00009" summary="Chat integration">
+      <option name="closed" value="true" />
+      <created>1795329442905</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1795329442905</updated>
+    </task>
+    <option name="localTasksCounter" value="10" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -180,6 +192,7 @@
     <MESSAGE value="Enabled logging" />
     <MESSAGE value="Streamline Visuals layer" />
     <MESSAGE value="added stop workflow and Key integration in database" />
-    <option name="LAST_COMMIT_MESSAGE" value="added stop workflow and Key integration in database" />
+    <MESSAGE value="Chat integration" />
+    <option name="LAST_COMMIT_MESSAGE" value="Chat integration" />
   </component>
 </project>

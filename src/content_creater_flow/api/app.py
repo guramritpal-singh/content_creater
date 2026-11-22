@@ -12,10 +12,12 @@ from content_creater_flow.api.routes import (
     pipeline_router,
 )
 from content_creater_flow.api.chats import chats_router
+from content_creater_flow.api.publish import publish_callback_router, publish_router
 from content_creater_flow.api.security import require_api_key
 from content_creater_flow.api.settings import settings_router
 from content_creater_flow.config import credentials
 from content_creater_flow.jobs import service
+from content_creater_flow.publish import service as publishing
 from content_creater_flow.persistence import engine
 
 
@@ -35,6 +37,9 @@ async def lifespan(_: FastAPI):
     interrupted = service.mark_interrupted_jobs()
     if interrupted:
         log.warning("Marked %d interrupted job(s) as failed; they can be resumed", interrupted)
+    stopped = publishing.mark_interrupted()
+    if stopped:
+        log.warning("Marked %d interrupted upload(s) as failed; they can be retried", stopped)
     yield
 
 
@@ -46,6 +51,8 @@ def create_app() -> FastAPI:
     app.include_router(pipeline_router, dependencies=[Depends(require_api_key)])
     app.include_router(settings_router, dependencies=[Depends(require_api_key)])
     app.include_router(chats_router, dependencies=[Depends(require_api_key)])
+    app.include_router(publish_router, dependencies=[Depends(require_api_key)])
+    app.include_router(publish_callback_router)  # the platform's redirect carries no API key; its state value protects it
 
     @app.exception_handler(service.JobNotFound)
     async def _not_found(_: Request, __: service.JobNotFound) -> JSONResponse:
