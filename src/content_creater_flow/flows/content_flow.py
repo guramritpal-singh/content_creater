@@ -32,6 +32,7 @@ class ContentState(BaseModel):
     topic: str = ""
     audience: str = "a general audience"
     duration_minutes: int = 5
+    notes: str = ""
     voiceover: bool = True
     make_video: bool = True
     require_approval: bool = False
@@ -51,6 +52,7 @@ class ContentFlow(Flow[ContentState]):
         s.topic = payload.get("topic", "AI Agents")
         s.audience = payload.get("audience", s.audience)
         s.duration_minutes = int(payload.get("duration_minutes", s.duration_minutes))
+        s.notes = payload.get("notes", s.notes)
         s.voiceover = bool(payload.get("voiceover", s.voiceover))
         s.make_video = bool(payload.get("make_video", s.make_video))
         s.output_dir = payload.get("output_dir", s.output_dir)
@@ -129,6 +131,7 @@ class ContentFlow(Flow[ContentState]):
             "topic": s.topic,
             "audience": s.audience,
             "duration_minutes": s.duration_minutes,
+            "notes": s.notes.strip() or "None",
             "research": s.research,
             "script": s.script,
             "storyboard": s.storyboard.model_dump_json(indent=2) if s.storyboard else "",

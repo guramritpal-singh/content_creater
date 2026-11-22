@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from content_creater_flow.api.routes import health_router, jobs_router
+from content_creater_flow.api.routes import brief_router, health_router, jobs_router
 from content_creater_flow.api.security import require_api_key
 from content_creater_flow.jobs import service
 from content_creater_flow.persistence import engine
@@ -24,6 +24,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="YouTube Content Flow API", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(jobs_router, dependencies=[Depends(require_api_key)])
+    app.include_router(brief_router, dependencies=[Depends(require_api_key)])
 
     @app.exception_handler(service.JobNotFound)
     async def _not_found(_: Request, __: service.JobNotFound) -> JSONResponse:

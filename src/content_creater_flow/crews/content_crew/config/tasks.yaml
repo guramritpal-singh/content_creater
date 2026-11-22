@@ -3,6 +3,9 @@ research_task:
     Research the topic "{topic}" for a YouTube video aimed at {audience}.
     The video should run about {duration_minutes} minutes.
 
+    SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
+    {notes}
+
     Provide:
     - The 3-5 strongest angles, and the one you recommend
     - Key facts, examples and numbers (mark anything uncertain)
@@ -21,6 +24,9 @@ script_task:
 
     RESEARCH BRIEF:
     {research}
+
+    SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
+    {notes}
 
     Structure:
     - Hook (first 10 seconds): a bold claim, question or story
@@ -41,6 +47,9 @@ scene_task:
 
     SCRIPT:
     {script}
+
+    SPECIFICS FROM THE CLIENT (apply to visuals and on-screen text; "None" means no extra requirements):
+    {notes}
 
     For each scene give:
     - scene number
@@ -64,6 +73,9 @@ packaging_task:
 
     STORYBOARD (scenes as JSON, use it for chapter timestamps):
     {storyboard}
+
+    SPECIFICS FROM THE CLIENT ("None" means no extra requirements):
+    {notes}
 
     Produce:
     - 5 title options (under 60 characters, honest, curiosity-driven)

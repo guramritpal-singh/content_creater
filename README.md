@@ -22,6 +22,9 @@ instead. Optional keys go in `.env`: `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_
 SQL Server JDBC string (needs the Microsoft ODBC Driver 17/18) or any SQLAlchemy URL; tables are
 created automatically. With no `DATABASE_URL` a local SQLite file is used.
 
+**Plan by chatting:** `POST /brief/chat` (used by the dashboard's chat window) turns a rough idea into
+a complete brief through a short conversation with Claude, then you create the job from it.
+
 Start a job:
 
 ```bash
@@ -55,6 +58,7 @@ src/content_creater_flow/
 │   ├── jobs.py           job store, runner, approve/reject (no HTTP code)
 │   └── server.py         `serve` entry point (uvicorn)
 ├── cli/commands.py     kickoff, run_with_trigger, resume, plot
+├── brief/              the chat assistant that turns an idea into a job request
 ├── jobs/               job lifecycle: create, run, approve, reject, resume (no HTTP)
 ├── flows/              the CrewAI Flow; every step is checkpointed
 ├── crews/content_crew/ agents and tasks (config/*.yaml)

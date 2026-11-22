@@ -109,6 +109,7 @@ Job state lives in a database; generated files stay on disk under `JOBS_DIR`. Ta
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/health` | No | Liveness check |
+| `POST` | `/brief/chat` | Yes | One turn of the chat that builds a job request (see [Brief chat](#post-briefchat)) |
 | `POST` | `/jobs` | Yes | Start a job |
 | `GET` | `/jobs` | Yes | List all jobs, newest first |
 | `GET` | `/jobs/{id}` | Yes | One job, with its steps and output files |
@@ -124,6 +125,45 @@ Job state lives in a database; generated files stay on disk under `JOBS_DIR`. Ta
 { "status": "ok" }
 ```
 
+### `POST /brief/chat`
+
+Talk an idea into a complete job request. A short conversation with Claude fills in the topic, audience, length and specifics, and says when the brief is ready. The endpoint is **stateless**: send the whole conversation and the current brief every time, and you get back the reply, the updated brief and a `ready` flag. When `ready` is true, post `brief` to `POST /jobs`.
+
+**Request body**
+
+```json
+{
+  "messages": [
+    { "role": "user", "content": "A video on how vaccines train the immune system, for high schoolers" },
+    { "role": "assistant", "content": "Great topic! Is 4 minutes about right?" },
+    { "role": "user", "content": "Yes. Keep it upbeat and use a baking analogy." }
+  ],
+  "brief": { "topic": "", "audience": "", "duration_minutes": 5, "notes": "",
+             "voiceover": true, "make_video": true, "require_approval": true }
+}
+```
+
+- `messages`: 1 to 40 messages with `role` of `user` or `assistant`, each up to 4000 characters. A leading assistant message (such as a greeting) is ignored.
+- `brief`: the current draft; optional (defaults to empty). Fields you edit by hand are respected on the next turn.
+
+**Response `200`**
+
+```json
+{
+  "reply": "Plan locked in: a 4-minute upbeat explainer for high school students. Press Create job when ready.",
+  "brief": { "topic": "How Vaccines Train the Immune System", "audience": "high school students",
+             "duration_minutes": 4, "notes": "- Upbeat, engaging tone\n- Use a baking analogy",
+             "voiceover": true, "make_video": true, "require_approval": true },
+  "ready": true
+}
+```
+
+- `ready` is true only when the topic (3+ characters) and audience are set **and** the user has confirmed the plan. `duration_minutes` is always clamped to 1 to 30.
+- `brief` has the same fields as `POST /jobs`, so it can be sent there directly (an empty `audience` becomes "a general audience").
+- Each turn is one Claude call (about 5 to 10 seconds), using the same provider as the pipeline.
+
+**Errors:** `401`; `422` (empty or oversized conversation); `502` if the model could not be reached or answered (the `detail` says why).
+
 ### `POST /jobs`
 
 Starts a job and returns immediately.
@@ -135,6 +175,7 @@ Starts a job and returns immediately.
 | `topic` | string | **yes** | | 3 to 300 characters |
 | `audience` | string | no | `"a general audience"` | Who the video is for |
 | `duration_minutes` | integer | no | `5` | 1 to 30 |
+| `notes` | string | no | `""` | Up to 2000 characters of specifics: tone, points to cover, things to avoid, style. Every agent (research, script, storyboard, packaging) is told to follow them |
 | `voiceover` | boolean | no | `true` | Generate MP3s with ElevenLabs. Skipped (not an error) if `ELEVENLABS_API_KEY` is unset |
 | `make_video` | boolean | no | `true` | Assemble `video/final.mp4`. Without voiceover audio, scenes use their estimated duration and are silent |
 | `require_approval` | boolean | no | `false` | Pause after the draft (script, storyboard, title/description) with status `awaiting_approval`, until you call `approve` or `reject`. Ignored if both `voiceover` and `make_video` are false, since there is nothing to approve before |
