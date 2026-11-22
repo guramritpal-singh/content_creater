@@ -93,6 +93,17 @@ export default function NewJobForm() {
         </span>
       </label>
 
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="require_video_approval" defaultChecked className="mt-1" />
+        <span>
+          Ask before rendering the video
+          <span className="block text-xs text-slate-500 dark:text-slate-400">
+            Pauses after the voiceover so you can listen first, then render the video or finish
+            with just the audio. Only applies when both voiceover and video are on.
+          </span>
+        </span>
+      </label>
+
       {state.error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {state.error}

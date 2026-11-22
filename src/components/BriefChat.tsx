@@ -307,6 +307,21 @@ export default function BriefChat() {
             />
             Ask for my approval before voiceover and video
           </label>
+          <label
+            className={`flex items-center gap-2 ${
+              brief.voiceover && brief.make_video ? "" : "opacity-50"
+            }`}
+            title="After the voiceover, pause so you can listen, then render the video or stop with just the audio"
+          >
+            <input
+              type="checkbox"
+              name="require_video_approval"
+              checked={brief.require_video_approval}
+              disabled={!brief.voiceover || !brief.make_video}
+              onChange={(e) => edit("require_video_approval", e.target.checked)}
+            />
+            Ask before rendering the video (listen first, or stop with audio only)
+          </label>
         </fieldset>
 
         {formState.error && (

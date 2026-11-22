@@ -35,6 +35,7 @@ export async function createJobAction(
     voiceover: formData.get("voiceover") === "on",
     make_video: formData.get("make_video") === "on",
     require_approval: formData.get("require_approval") === "on",
+    require_video_approval: formData.get("require_video_approval") === "on",
   });
   if (error || !job) {
     return { error: error ?? "Could not create the job." };
@@ -58,7 +59,7 @@ export async function rerunJobAction(id: string): Promise<FormState> {
 /** Bound to a job id in the detail page: `action={decideJobAction.bind(null, id, "approve")}`. */
 export async function decideJobAction(
   id: string,
-  decision: "approve" | "reject" | "resume",
+  decision: "approve" | "reject" | "finish" | "resume",
 ): Promise<void> {
   await decideJob(id, decision);
   refresh();

@@ -38,9 +38,13 @@ export default async function ReviewPanel({ job }: { job: Job }) {
     getJobText(job.id, "storyboard.json"),
   ]);
   const scenes = parseScenes(storyboard);
-  const next = [job.request.voiceover && "voiceover", job.request.make_video && "video"]
-    .filter(Boolean)
-    .join(" and ");
+  const listensFirst =
+    job.request.require_video_approval && job.request.voiceover && job.request.make_video;
+  const next = listensFirst
+    ? "voiceover (you'll get to listen before the video is rendered)"
+    : [job.request.voiceover && "voiceover", job.request.make_video && "video"]
+        .filter(Boolean)
+        .join(" and ");
 
   return (
     <section

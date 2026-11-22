@@ -8,6 +8,7 @@ export interface Brief {
   voiceover: boolean;
   make_video: boolean;
   require_approval: boolean;
+  require_video_approval: boolean;
 }
 
 export interface ChatMessage {
@@ -27,6 +28,7 @@ export const EMPTY_BRIEF: Brief = {
   voiceover: true,
   make_video: true,
   require_approval: true,
+  require_video_approval: true,
 };
 
 export const GREETING =

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AudioReviewPanel from "@/components/AudioReviewPanel";
 import AutoRefresh from "@/components/AutoRefresh";
+import JobLogs from "@/components/JobLogs";
 import { formatDate } from "@/components/JobsList";
 import RerunButton from "@/components/RerunButton";
 import ResumeButton from "@/components/ResumeButton";
@@ -8,11 +10,7 @@ import ReviewPanel from "@/components/ReviewPanel";
 import StatusBadge from "@/components/StatusBadge";
 import StepList from "@/components/StepList";
 import { getJob } from "@/lib/api";
-
-function fileUrl(id: string, file: string, download = false) {
-  const path = file.split("/").map(encodeURIComponent).join("/");
-  return `/api/jobs/${encodeURIComponent(id)}/files/${path}${download ? "?download" : ""}`;
-}
+import { fileUrl } from "@/lib/files";
 
 /** Live detail for one job; render inside <Suspense>. */
 export default async function JobDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -31,6 +29,8 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
   const active = job.status === "queued" || job.status === "running";
   const files = job.files ?? [];
   const video = files.find((f) => f === "video/final.mp4");
+  // An audio-only job has no video, so the narration is its result.
+  const narration = video ? undefined : files.find((f) => f === "audio/narration.mp3");
   const hasSteps = Boolean(job.steps && job.steps.length > 0);
 
   return (
@@ -79,8 +79,13 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
         )}
       </div>
 
-      {/* The draft to approve is the main action, so it gets the full width */}
-      {job.status === "awaiting_approval" && <ReviewPanel job={job} />}
+      {/* Whatever the job is waiting on is the main action, so it gets the full width */}
+      {job.status === "awaiting_approval" &&
+        (job.awaiting_step === "audio_review" ? (
+          <AudioReviewPanel job={job} />
+        ) : (
+          <ReviewPanel job={job} />
+        ))}
 
       {/* Progress on the left; the video with its Files panel beside it on the right */}
       <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
@@ -94,6 +99,19 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
               src={fileUrl(job.id, video)}
               className="aspect-video w-full min-w-0 flex-1 rounded-lg bg-black"
             />
+          )}
+
+          {narration && job.status !== "awaiting_approval" && (
+            <div className="min-w-0 flex-1 space-y-2 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <h2 className="text-sm font-semibold">Narration</h2>
+              <audio
+                controls
+                preload="metadata"
+                src={fileUrl(job.id, narration)}
+                className="w-full"
+                aria-label="Narration"
+              />
+            </div>
           )}
 
           {files.length === 0 ? (
@@ -156,6 +174,8 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
           )}
         </div>
       </div>
+
+      <JobLogs jobId={job.id} active={active} failed={job.status === "failed"} />
 
       <Link
         href="/jobs"

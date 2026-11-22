@@ -28,6 +28,8 @@ export interface JobRequest {
   voiceover: boolean;
   make_video: boolean;
   require_approval: boolean;
+  /** Pause after the voiceover so you can listen first. Missing on older jobs. */
+  require_video_approval?: boolean;
 }
 
 export interface Job {
@@ -38,6 +40,8 @@ export interface Job {
   started_at: string | null;
   finished_at: string | null;
   error: string | null;
+  /** While awaiting approval: "review" (the draft) or "audio_review" (the audio, before the video). */
+  awaiting_step?: string | null;
   resume_count?: number;
   /** Only on the detail response: true for failed jobs. */
   resumable?: boolean;
@@ -162,10 +166,13 @@ export async function getJobText(id: string, path: string): Promise<string | nul
   }
 }
 
-/** Approve or reject a job's draft, or resume a failed job. Returns an error message, or null on success. */
+/**
+ * Approve or reject a draft, finish with audio only, or resume a failed job.
+ * Returns an error message, or null on success.
+ */
 export async function decideJob(
   id: string,
-  decision: "approve" | "reject" | "resume",
+  decision: "approve" | "reject" | "finish" | "resume",
 ): Promise<string | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/jobs/${encodeURIComponent(id)}/${decision}`, {

@@ -11,6 +11,7 @@ const ICONS: Record<string, string> = {
   packaging: "📦",
   review: "👤",
   voiceover: "🎙️",
+  audio_review: "🎧",
   video: "🎞️",
   outputs: "📁",
 };
@@ -48,6 +49,7 @@ const FLOWS: Record<string, string> = {
   packaging: "title, description, tags",
   review: "your decision",
   voiceover: "narration audio",
+  audio_review: "your decision",
   video: "final.mp4",
 };
 
@@ -172,10 +174,19 @@ function buildGroups(pipeline: PipelineNode[]): { groups: Group[]; numbers: Map<
   const numbers = new Map<string, number>();
   let crews = 0;
   let task = 0;
-  for (const node of pipeline) {
+  for (const [i, node] of pipeline.entries()) {
+    // A pause for you between two production steps (the audio review) stays inside that group.
+    const insideProduction =
+      node.kind === "human" &&
+      pipeline[i - 1]?.kind === "service" &&
+      pipeline[i + 1]?.kind === "service";
     const crewKind =
-      node.kind === "agent" ? "agent" : node.kind === "service" ? "service" : undefined;
-    if (crewKind) numbers.set(node.key, ++task);
+      node.kind === "agent"
+        ? "agent"
+        : node.kind === "service" || insideProduction
+          ? "service"
+          : undefined;
+    if (crewKind && node.kind !== "human") numbers.set(node.key, ++task);
     const last = groups[groups.length - 1];
     if (crewKind && last?.crewKind === crewKind) {
       last.nodes.push(node);
@@ -290,7 +301,7 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
   const crewCount = groups.filter((g) => g.crewKind === "agent").length;
   const productionSteps = groups
     .filter((g) => g.crewKind === "service")
-    .reduce((total, g) => total + g.nodes.length, 0);
+    .reduce((total, g) => total + g.nodes.filter((n) => n.kind === "service").length, 0);
 
   return (
     <div className="space-y-8">
@@ -358,10 +369,9 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
                       </Tag>
                       <h2 className="text-sm font-semibold">{text.title}</h2>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {g.nodes.length}{" "}
-                        {g.crewKind === "agent"
-                          ? g.nodes.length === 1 ? "task" : "tasks"
-                          : g.nodes.length === 1 ? "step" : "steps"}
+                        {g.nodes.filter((n) => n.kind !== "human").length}{" "}
+                        {g.crewKind === "agent" ? "tasks" : "steps"}
+                        {g.nodes.some((n) => n.kind === "human") ? " and a pause for you" : ""}
                         , in order
                       </span>
                     </div>
