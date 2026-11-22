@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from content_creater_flow.brief.models import ChatMessage
+
 
 class JobRequest(BaseModel):
     topic: str = Field(min_length=3, max_length=300)
@@ -18,3 +20,6 @@ class JobRequest(BaseModel):
     # Where each scene's picture comes from. "default" uses pipeline.yaml's visuals.default and is
     # replaced by the actual choice when the job is created.
     visuals: Literal["default", "plain", "stock", "own", "ai_image", "ai_video"] = "default"
+    # The planning chat this job came from, kept as its source. Not used to run the job; the
+    # brief above is what the agents receive.
+    conversation: list[ChatMessage] = Field(default_factory=list, max_length=100)

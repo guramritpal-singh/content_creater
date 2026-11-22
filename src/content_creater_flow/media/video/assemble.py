@@ -11,6 +11,7 @@ from mutagen.mp3 import MP3
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from content_creater_flow.config.pipeline import VideoSettings, load_settings
+from content_creater_flow.media.video import captions
 from content_creater_flow.media.visuals.types import Visual
 from content_creater_flow.models import Scene, Storyboard
 
@@ -97,8 +98,6 @@ def render_scene(
     zoom_in: bool = True,
 ) -> Path:
     """One scene as an MP4: its picture or clip, the caption and the narration."""
-    overlay = render_overlay(scene.on_screen_text, work_dir / f"overlay_{scene.number:02d}.png", cfg)
-
     has_audio = audio is not None and audio.exists()
     duration = (
         MP3(str(audio)).info.length + cfg.scene_padding_seconds
@@ -120,7 +119,19 @@ def render_scene(
         cmd += ["-loop", "1", "-framerate", str(cfg.fps), "-i", str(visual.path)]
     else:
         cmd += ["-f", "lavfi", "-i", f"color=c={background}:s={size}:r={cfg.fps}"]
-    cmd += ["-loop", "1", "-framerate", str(cfg.fps), "-i", str(overlay)]
+    # Captions: a picture per spoken phrase (timed), or one whole-scene picture of the on-screen text.
+    cap_pictures: list[tuple[Path, int, int, float, float]] = []
+    if cfg.caption.enabled and cfg.caption.mode == "speech":
+        speech_length = MP3(str(audio)).info.length if has_audio else duration
+        for i, phrase in enumerate(captions.split_phrases(scene.narration, speech_length, cfg), start=1):
+            png, w, h = captions.render_phrase(phrase.text, work_dir / f"cap_{scene.number:02d}_{i:02d}.png", cfg)
+            cap_pictures.append((png, w, h, phrase.start, phrase.end))
+    else:
+        overlay = render_overlay(scene.on_screen_text, work_dir / f"overlay_{scene.number:02d}.png", cfg)
+        cap_pictures.append((overlay, cfg.width, cfg.height, 0.0, duration))
+    for png, *_ in cap_pictures:
+        cmd += ["-loop", "1", "-framerate", str(cfg.fps), "-i", str(png)]
+    audio_input = 1 + len(cap_pictures)
     if has_audio:
         cmd += ["-i", str(audio)]
     else:
@@ -135,10 +146,23 @@ def render_scene(
             f"scale={cfg.width}:{cfg.height}:force_original_aspect_ratio=increase,"
             f"crop={cfg.width}:{cfg.height},setsar=1,fps={cfg.fps}{brighten}"
         )
-    video_filter = f"[0:v]{picture}[bg];[bg][1:v]overlay=0:0:format=auto[v]"
+    whole_frame = cfg.caption.mode != "speech" or not cfg.caption.enabled
+    stages, previous = [f"[0:v]{picture}[bg]"], "bg"
+    for i, (_, w, h, start, end) in enumerate(cap_pictures, start=1):
+        label = "v" if i == len(cap_pictures) else f"c{i}"
+        if whole_frame:
+            place = "overlay=0:0:format=auto"
+        else:
+            y = captions.overlay_y(cfg.height, h, cfg)
+            place = f"overlay=x=(W-w)/2:y={y}:enable='between(t,{start:.3f},{end:.3f})':format=auto"
+        stages.append(f"[{previous}][{i}:v]{place}[{label}]")
+        previous = label
+    if not cap_pictures:
+        stages.append("[bg]null[v]")
+    video_filter = ";".join(stages)
     cmd += [
         "-filter_complex", video_filter,
-        "-map", "[v]", "-map", "2:a",
+        "-map", "[v]", "-map", f"{audio_input}:a",
         "-t", f"{duration:.2f}",
         "-c:v", "libx264", "-preset", cfg.encoder_preset, "-crf", str(cfg.quality_crf),
         "-pix_fmt", "yuv420p",

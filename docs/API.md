@@ -577,3 +577,17 @@ Names: `ELEVENLABS_API_KEY`, `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `FAL_KEY`, `RE
 `GET` returns `{"keys": [{"name", "purpose", "set", "source"}], "api_protected": bool}` where `source` is `database`, `env` or `null`. **Values are write-only:** no endpoint ever returns a key, and error messages never echo one. `api_protected` is false when `API_KEY` is not set; then anyone who can reach the API can replace or remove keys, so set `API_KEY` if the backend is reachable beyond your own computer.
 
 **The encryption key** is generated on first use and stored in `output/credentials.key` (next to the local database; git-ignored), or taken from `CREDENTIALS_KEY` if you set that to a Fernet key. It is deliberately not in the database, so a copy of the database alone does not reveal the keys. Keep that file safe and back it up with the database: if it is lost, saved keys cannot be decrypted. The backend then ignores them with a warning, and you enter them again. Saved keys are also redacted from job logs.
+
+## Saved chats
+
+The dashboard's planning chat saves itself as you go, so a chat can be reopened later. Chats are stored in the database (table `chats`): the messages, the brief as it stands, whether it was ready, and the job created from it, if any.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/chats` | Saved chats, newest first, without their messages |
+| POST | `/chats` | Save a new chat. Body: `{"messages": [...], "brief": {...}, "ready": false}`. Returns `201` |
+| GET | `/chats/{id}` | One chat with its messages and brief |
+| PUT | `/chats/{id}` | Replace its messages and brief. Add `"job_id"` to link the job made from it (kept by later saves) |
+| DELETE | `/chats/{id}` | Delete it (`204`). A job made from the chat is not affected |
+
+`messages` takes up to 100 items shaped `{"role": "user" | "assistant", "content": "..."}`. The title is the brief's topic once there is one, otherwise the first thing the user said. Unknown ids return `404`. Jobs also keep their own copy of the chat in `request.conversation`, so deleting a chat does not remove it from its job.

@@ -4,37 +4,21 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="fa7a592c-3ac5-4b22-9c87-ed49ee97b67b" name="Changes" comment="Streamline Visuals layer">
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/config/credentials.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/services/cancel.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_credentials.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_stop.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+    <list default="true" id="fa7a592c-3ac5-4b22-9c87-ed49ee97b67b" name="Changes" comment="added stop workflow and Key integration in database">
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/api/chats.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/media/video/captions.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_captions.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_chats.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_job_source.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/docs/API.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/API.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pyproject.toml" beforeDir="false" afterPath="$PROJECT_DIR$/pyproject.toml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/api/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/api/routes.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api/settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/api/settings.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/cli/commands.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/cli/commands.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/content_creater_flow/config/pipeline.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/config/pipeline.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/content_creater_flow/config/pipeline.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/config/pipeline.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/describe.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/describe.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/flows/content_flow.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/flows/content_flow.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/jobs/service.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/jobs/service.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/llm/claude_cli.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/llm/claude_cli.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/logs/setup.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/logs/setup.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/media/studio.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/media/studio.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/media/visuals/http.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/media/visuals/http.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/media/visuals/stock.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/media/visuals/stock.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/jobs/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/jobs/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/media/video/assemble.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/media/video/assemble.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/content_creater_flow/persistence/repository.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/persistence/repository.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/services/progress.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/services/progress.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/conftest.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/conftest.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_logging.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_logging.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_pipeline_overview.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_pipeline_overview.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_visuals.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_visuals.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/uv.lock" beforeDir="false" afterPath="$PROJECT_DIR$/uv.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/persistence/schema.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/persistence/schema.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -177,7 +161,15 @@
       <option name="project" value="LOCAL" />
       <updated>1795322529856</updated>
     </task>
-    <option name="localTasksCounter" value="8" />
+    <task id="LOCAL-00008" summary="added stop workflow and Key integration in database">
+      <option name="closed" value="true" />
+      <created>1795325755439</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1795325755439</updated>
+    </task>
+    <option name="localTasksCounter" value="9" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -187,6 +179,7 @@
     <MESSAGE value="Packaging changes" />
     <MESSAGE value="Enabled logging" />
     <MESSAGE value="Streamline Visuals layer" />
-    <option name="LAST_COMMIT_MESSAGE" value="Streamline Visuals layer" />
+    <MESSAGE value="added stop workflow and Key integration in database" />
+    <option name="LAST_COMMIT_MESSAGE" value="added stop workflow and Key integration in database" />
   </component>
 </project>

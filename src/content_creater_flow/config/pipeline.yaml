@@ -85,11 +85,20 @@ video:
   encoder_preset: veryfast      # ultrafast ... veryslow
   quality_crf: 22               # 0 to 51. About 18 to 28 is the useful range.
 
-  # The on-screen text of each scene (written by the scene director agent).
+  # Captions.
+  #   mode speech: subtitles that follow the narration, a short phrase at a time (the default).
+  #   mode title:  the scene's on-screen text (written by the scene director), shown all scene.
   caption:
     enabled: true
+    mode: speech
+    # Speech subtitles. Word timing is estimated from the audio length, so it follows the voice closely.
+    speech_font_size: 46        # Pixels at 1080p; scaled for other video sizes.
+    speech_max_chars_per_line: 42
+    speech_box_opacity: 0.5     # The rounded box behind the words. 0 = none, 1 = solid.
+    speech_margin: 70           # Pixels from the bottom (or top) edge.
+    # Title mode only:
     font_size: 84
-    font_path: null             # null finds a bold system font. Or a path to a .ttf file.
+    font_path: null             # null finds a system font. Or a path to a .ttf file (both modes).
     max_chars_per_line: 30
     text_color: "#ffffff"
     band_color: "#000000"       # The strip behind the text.

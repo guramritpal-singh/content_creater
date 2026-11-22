@@ -5,6 +5,7 @@ state and text. Unicode columns map to NVARCHAR on SQL Server.
 """
 
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
@@ -64,4 +65,19 @@ app_settings = Table(
     Column("key", String(64), primary_key=True),
     Column("value", UnicodeText, nullable=False),
     Column("updated_at", DateTime, nullable=False),
+)
+
+# Planning chats: the conversation and brief being worked out, saved so they can be reopened.
+chats = Table(
+    "chats",
+    metadata,
+    Column("id", String(12), primary_key=True),
+    Column("title", Unicode(200), nullable=False),
+    Column("messages_json", UnicodeText, nullable=False),
+    Column("brief_json", UnicodeText, nullable=False),
+    Column("ready", Boolean, nullable=False, server_default="0"),
+    Column("job_id", String(12)),  # set once a job was created from this chat
+    Column("created_at", DateTime, nullable=False),
+    Column("updated_at", DateTime, nullable=False),
+    Index("ix_chats_updated_at", "updated_at"),
 )

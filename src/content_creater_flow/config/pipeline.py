@@ -63,6 +63,12 @@ class VoiceoverSettings(_Section):
 
 class CaptionSettings(_Section):
     enabled: bool = True
+    # speech: subtitles that follow the narration. title: the scene's on-screen text, all scene long.
+    mode: Literal["speech", "title"] = "speech"
+    speech_font_size: int = Field(46, ge=16, le=160)  # at 1080p; scaled for other sizes
+    speech_max_chars_per_line: int = Field(42, ge=16, le=80)
+    speech_box_opacity: float = Field(0.5, ge=0, le=1)
+    speech_margin: int = Field(70, ge=0, le=400)
     font_size: int = Field(84, ge=12, le=300)
     font_path: str | None = None
     max_chars_per_line: int = Field(30, ge=8, le=80)
