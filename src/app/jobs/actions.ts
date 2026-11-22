@@ -14,10 +14,14 @@ export async function createJobAction(
 ): Promise<FormState> {
   const topic = String(formData.get("topic") ?? "").trim();
   const audience = String(formData.get("audience") ?? "").trim();
+  const notes = String(formData.get("notes") ?? "").trim();
   const duration = Number(formData.get("duration_minutes"));
 
   if (topic.length < 3 || topic.length > 300) {
     return { error: "Topic must be between 3 and 300 characters." };
+  }
+  if (notes.length > 2000) {
+    return { error: "Specifics are limited to 2000 characters." };
   }
   if (!Number.isInteger(duration) || duration < 1 || duration > 30) {
     return { error: "Length must be a whole number of minutes from 1 to 30." };
@@ -27,6 +31,7 @@ export async function createJobAction(
     topic,
     audience: audience || "a general audience",
     duration_minutes: duration,
+    notes,
     voiceover: formData.get("voiceover") === "on",
     make_video: formData.get("make_video") === "on",
     require_approval: formData.get("require_approval") === "on",
@@ -53,7 +58,7 @@ export async function rerunJobAction(id: string): Promise<FormState> {
 /** Bound to a job id in the detail page: `action={decideJobAction.bind(null, id, "approve")}`. */
 export async function decideJobAction(
   id: string,
-  decision: "approve" | "reject",
+  decision: "approve" | "reject" | "resume",
 ): Promise<void> {
   await decideJob(id, decision);
   refresh();

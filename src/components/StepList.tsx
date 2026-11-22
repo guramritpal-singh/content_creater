@@ -46,6 +46,11 @@ export default function StepList({ steps }: { steps: Step[] }) {
             <StepIcon status={step.status} />
             <div className="min-w-0">
               <span className={LABEL_STYLE[step.status]}>{step.label}</span>
+              {step.attempts > 1 && (
+                <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  attempt {step.attempts}
+                </span>
+              )}
               {step.detail && (
                 <span className="block text-xs text-slate-500 dark:text-slate-400">
                   {step.detail}

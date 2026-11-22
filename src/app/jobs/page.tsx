@@ -1,17 +1,29 @@
 import { Suspense } from "react";
+import BriefChat from "@/components/BriefChat";
 import JobsList from "@/components/JobsList";
 import NewJobForm from "@/components/NewJobForm";
 
 export default function JobsPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Jobs</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Start a new video and track its progress.
+          Plan a new video by chatting, then create the job and track its progress.
         </p>
       </div>
-      <NewJobForm />
+
+      <BriefChat />
+
+      <details className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+          Prefer a plain form?
+        </summary>
+        <div className="border-t border-slate-200 p-4 dark:border-slate-800">
+          <NewJobForm />
+        </div>
+      </details>
+
       <Suspense
         fallback={<p className="text-sm text-slate-500 dark:text-slate-400">Loading jobs…</p>}
       >

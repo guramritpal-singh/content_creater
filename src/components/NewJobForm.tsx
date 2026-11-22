@@ -13,11 +13,7 @@ export default function NewJobForm() {
   );
 
   return (
-    <form
-      action={action}
-      className="space-y-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-    >
-      <h2 className="font-semibold">New video</h2>
+    <form action={action} className="space-y-4">
 
       <div>
         <label htmlFor="topic" className="mb-1 block text-sm font-medium">
@@ -61,6 +57,20 @@ export default function NewJobForm() {
             className={INPUT}
           />
         </div>
+      </div>
+
+      <div>
+        <label htmlFor="notes" className="mb-1 block text-sm font-medium">
+          Specifics <span className="font-normal text-slate-500">(optional)</span>
+        </label>
+        <textarea
+          id="notes"
+          name="notes"
+          rows={3}
+          maxLength={2000}
+          placeholder="Tone, points to cover, things to avoid"
+          className={INPUT}
+        />
       </div>
 
       <div className="flex flex-wrap gap-6 text-sm">

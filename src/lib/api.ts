@@ -1,3 +1,6 @@
+import type { Brief, ChatMessage, ChatResult } from "@/lib/brief";
+import type { PipelineOverview } from "@/lib/pipeline";
+
 export type JobStatus =
   | "queued"
   | "running"
@@ -13,12 +16,15 @@ export interface Step {
   label: string;
   status: StepStatus;
   detail: string | null;
+  attempts: number;
 }
 
 export interface JobRequest {
   topic: string;
   audience: string;
   duration_minutes: number;
+  /** Specifics (tone, points to cover, things to avoid). Missing on older jobs. */
+  notes?: string;
   voiceover: boolean;
   make_video: boolean;
   require_approval: boolean;
@@ -32,6 +38,11 @@ export interface Job {
   started_at: string | null;
   finished_at: string | null;
   error: string | null;
+  resume_count?: number;
+  /** Only on the detail response: true for failed jobs. */
+  resumable?: boolean;
+  /** Key of the step a resume would continue from. */
+  resume_from?: string | null;
   steps?: Step[];
   files?: string[];
 }
@@ -76,6 +87,63 @@ export async function getJob(
   }
 }
 
+export async function getPipeline(): Promise<{ pipeline: PipelineOverview | null; error: string | null }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/pipeline`, {
+      headers: apiHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.status === 404) {
+      return {
+        pipeline: null,
+        error:
+          "This version of the API doesn't have the pipeline overview yet. Restart the backend (uv run serve) to load the latest version",
+      };
+    }
+    if (!res.ok) return { pipeline: null, error: `API returned ${res.status}` };
+    return { pipeline: (await res.json()) as PipelineOverview, error: null };
+  } catch {
+    return { pipeline: null, error: `Cannot reach the API at ${API_BASE_URL}` };
+  }
+}
+
+/** One turn of the brief conversation. The whole chat and current brief are sent each time. */
+export async function chatBrief(messages: ChatMessage[], brief: Brief): Promise<ChatResult> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/brief/chat`, {
+      method: "POST",
+      headers: apiHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ messages, brief }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (res.status === 404) {
+      // An older backend that predates the chat feature has no /brief/chat route.
+      return {
+        ok: false,
+        error:
+          "The API doesn't have the chat feature yet. Restart the backend (uv run serve) to load the latest version, or use the plain form below.",
+      };
+    }
+    if (!res.ok) {
+      let detail = `API returned ${res.status}`;
+      try {
+        const body = (await res.json()) as { detail?: unknown };
+        if (typeof body.detail === "string") detail = body.detail;
+        else if (res.status === 422) detail = "That message could not be sent (too long?).";
+      } catch {
+        /* keep the status-based message */
+      }
+      return { ok: false, error: detail };
+    }
+    const data = (await res.json()) as { reply: string; brief: Brief; ready: boolean };
+    return { ok: true, reply: data.reply, brief: data.brief, ready: data.ready };
+  } catch {
+    return { ok: false, error: `Cannot reach the API at ${API_BASE_URL}` };
+  }
+}
+
 /** Reads a text output file (script, storyboard, package) of a job. */
 export async function getJobText(id: string, path: string): Promise<string | null> {
   try {
@@ -94,10 +162,10 @@ export async function getJobText(id: string, path: string): Promise<string | nul
   }
 }
 
-/** Approve or reject a job's draft. Returns an error message, or null on success. */
+/** Approve or reject a job's draft, or resume a failed job. Returns an error message, or null on success. */
 export async function decideJob(
   id: string,
-  decision: "approve" | "reject",
+  decision: "approve" | "reject" | "resume",
 ): Promise<string | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/jobs/${encodeURIComponent(id)}/${decision}`, {
@@ -106,7 +174,7 @@ export async function decideJob(
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
-    if (res.status === 409) return "This job is no longer awaiting approval.";
+    if (res.status === 409) return "This job's status changed, so that action no longer applies.";
     return res.ok ? null : `API returned ${res.status}`;
   } catch {
     return `Cannot reach the API at ${API_BASE_URL}`;
