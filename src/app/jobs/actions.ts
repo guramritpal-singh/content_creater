@@ -8,6 +8,12 @@ export interface FormState {
   error: string | null;
 }
 
+const VISUALS = ["default", "plain", "stock", "own", "ai_image", "ai_video"] as const;
+
+function parseVisuals(value: FormDataEntryValue | null) {
+  return VISUALS.find((v) => v === value) ?? "default";
+}
+
 export async function createJobAction(
   _prev: FormState,
   formData: FormData,
@@ -36,6 +42,7 @@ export async function createJobAction(
     make_video: formData.get("make_video") === "on",
     require_approval: formData.get("require_approval") === "on",
     require_video_approval: formData.get("require_video_approval") === "on",
+    visuals: parseVisuals(formData.get("visuals")),
   });
   if (error || !job) {
     return { error: error ?? "Could not create the job." };

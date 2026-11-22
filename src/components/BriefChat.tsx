@@ -3,7 +3,14 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { createJobAction, type FormState } from "@/app/jobs/actions";
 import { sendBriefMessage } from "@/app/jobs/brief-actions";
-import { EMPTY_BRIEF, GREETING, type Brief, type ChatMessage } from "@/lib/brief";
+import {
+  EMPTY_BRIEF,
+  GREETING,
+  VISUALS_OPTIONS,
+  type Brief,
+  type ChatMessage,
+  type VisualsMode,
+} from "@/lib/brief";
 
 type Line = ChatMessage | { role: "error"; content: string };
 
@@ -21,7 +28,7 @@ const INPUT =
 const isChat = (line: Line): line is ChatMessage => line.role !== "error";
 
 /** Chat that builds a brief with Claude; the panel beside it is the job form, kept in sync. */
-export default function BriefChat() {
+export default function BriefChat({ defaultLabel }: { defaultLabel?: string }) {
   const [lines, setLines] = useState<Line[]>([{ role: "assistant", content: GREETING }]);
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
   const [ready, setReady] = useState(false);
@@ -321,6 +328,22 @@ export default function BriefChat() {
               onChange={(e) => edit("require_video_approval", e.target.checked)}
             />
             Ask before rendering the video (listen first, or stop with audio only)
+          </label>
+          <label className="flex flex-col gap-1">
+            Visuals
+            <select
+              name="visuals"
+              value={brief.visuals}
+              onChange={(e) => edit("visuals", e.target.value as VisualsMode)}
+              disabled={!brief.make_video}
+              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+            >
+              {VISUALS_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.value === "default" && defaultLabel ? `Pipeline default: ${defaultLabel}` : o.label}
+                </option>
+              ))}
+            </select>
           </label>
         </fieldset>
 

@@ -1,5 +1,16 @@
 /** Types shared by the chat UI (client) and the server actions that talk to the API. */
 
+export type VisualsMode = "default" | "plain" | "stock" | "own" | "ai_image" | "ai_video";
+
+export const VISUALS_OPTIONS: { value: VisualsMode; label: string }[] = [
+  { value: "default", label: "Pipeline default" },
+  { value: "stock", label: "Stock footage (Pexels)" },
+  { value: "own", label: "My footage (clips named by scene number)" },
+  { value: "ai_image", label: "AI images (one per scene)" },
+  { value: "ai_video", label: "AI video clips (slower, costs more)" },
+  { value: "plain", label: "Plain background" },
+];
+
 export interface Brief {
   topic: string;
   audience: string;
@@ -9,6 +20,7 @@ export interface Brief {
   make_video: boolean;
   require_approval: boolean;
   require_video_approval: boolean;
+  visuals: VisualsMode;
 }
 
 export interface ChatMessage {
@@ -29,6 +41,7 @@ export const EMPTY_BRIEF: Brief = {
   make_video: true,
   require_approval: true,
   require_video_approval: true,
+  visuals: "default",
 };
 
 export const GREETING =

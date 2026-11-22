@@ -12,6 +12,7 @@ const ICONS: Record<string, string> = {
   review: "👤",
   voiceover: "🎙️",
   audio_review: "🎧",
+  visuals: "🎨",
   video: "🎞️",
   outputs: "📁",
 };
@@ -50,6 +51,7 @@ const FLOWS: Record<string, string> = {
   review: "your decision",
   voiceover: "narration audio",
   audio_review: "your decision",
+  visuals: "a picture or clip per scene",
   video: "final.mp4",
 };
 

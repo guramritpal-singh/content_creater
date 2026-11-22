@@ -30,6 +30,7 @@ export interface JobRequest {
   require_approval: boolean;
   /** Pause after the voiceover so you can listen first. Missing on older jobs. */
   require_video_approval?: boolean;
+  visuals?: "default" | "plain" | "stock" | "own" | "ai_image" | "ai_video";
 }
 
 export interface Job {
@@ -207,3 +208,43 @@ export async function createJob(
     return { job: null, error: `Cannot reach the API at ${API_BASE_URL}` };
   }
 }
+
+// ---- Settings: visuals overrides saved in the database ------------------------------------
+
+type SettingsResult = { view: import("@/lib/settings").SettingsView | null; error: string | null };
+
+async function settingsCall(method: "GET" | "PUT" | "DELETE", body?: unknown): Promise<SettingsResult> {
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/settings/pipeline${method === "GET" ? "" : "/visuals"}`,
+      {
+        method,
+        headers: apiHeaders(body ? { "Content-Type": "application/json" } : {}),
+        body: body ? JSON.stringify(body) : undefined,
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (res.status === 404) {
+      return {
+        view: null,
+        error: "This version of the API has no settings endpoints. Restart the backend (uv run serve).",
+      };
+    }
+    if (res.status === 422) {
+      const data = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+      return {
+        view: null,
+        error: typeof data?.detail === "string" ? data.detail : "Those values are not valid.",
+      };
+    }
+    if (!res.ok) return { view: null, error: `API returned ${res.status}` };
+    return { view: (await res.json()) as SettingsResult["view"], error: null };
+  } catch {
+    return { view: null, error: `Cannot reach the API at ${API_BASE_URL}` };
+  }
+}
+
+export const getSettings = () => settingsCall("GET");
+export const saveVisualsSettings = (values: unknown) => settingsCall("PUT", values);
+export const resetVisualsSettings = () => settingsCall("DELETE");

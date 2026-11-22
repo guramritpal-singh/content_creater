@@ -2,11 +2,12 @@
 
 import { useActionState } from "react";
 import { createJobAction, type FormState } from "@/app/jobs/actions";
+import { VISUALS_OPTIONS } from "@/lib/brief";
 
 const INPUT =
   "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950";
 
-export default function NewJobForm() {
+export default function NewJobForm({ defaultLabel }: { defaultLabel?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     createJobAction,
     { error: null },
@@ -80,6 +81,24 @@ export default function NewJobForm() {
         <label className="flex items-center gap-2">
           <input type="checkbox" name="make_video" defaultChecked /> Assemble video
         </label>
+      </div>
+
+
+      <div>
+        <label htmlFor="visuals" className="mb-1 block text-sm font-medium">
+          Visuals
+        </label>
+        <select id="visuals" name="visuals" defaultValue="default" className={INPUT}>
+          {VISUALS_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.value === "default" && defaultLabel ? `Pipeline default: ${defaultLabel}` : o.label}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          What the video shows behind the narration. AI options need FAL_KEY or
+          REPLICATE_API_TOKEN on the backend and fall back to stock footage per scene on errors.
+        </p>
       </div>
 
       <label className="flex items-start gap-2 text-sm">
