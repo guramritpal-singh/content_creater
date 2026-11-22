@@ -47,6 +47,7 @@ export default function JobLogs({
   const [open, setOpen] = useState(failed); // a failed job opens straight to the log
   const [lines, setLines] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [problemsOnly, setProblemsOnly] = useState(false);
   const offset = useRef<number | null>(null); // null until the first load
   const box = useRef<HTMLDivElement>(null);
@@ -63,6 +64,7 @@ export default function JobLogs({
       const page = (await res.json()) as LogPage;
       offset.current = page.next_offset;
       setError(null);
+      setLoaded(true);
       if (first) setLines(page.lines);
       else if (page.lines.length > 0) setLines((prev) => [...prev, ...page.lines].slice(-MAX_LINES));
     } catch {
@@ -158,7 +160,13 @@ export default function JobLogs({
         >
           {shown.length === 0 ? (
             <p className="text-slate-500 dark:text-slate-400">
-              {problemsOnly ? "No warnings or errors." : "Nothing logged yet."}
+              {!loaded
+                ? error
+                  ? "The log could not be loaded."
+                  : "Loading the log…"
+                : problemsOnly
+                  ? "No warnings or errors."
+                  : "Nothing logged yet."}
             </p>
           ) : (
             shown.map((line, i) => (
