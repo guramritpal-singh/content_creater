@@ -7,12 +7,11 @@ from pathlib import Path
 import imageio_ffmpeg
 import requests
 from mutagen.mp3 import MP3
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
+from content_creater_flow.config.pipeline import VideoSettings, load_settings
 from content_creater_flow.models import Scene, Storyboard
 
-WIDTH, HEIGHT, FPS = 1920, 1080, 30
-BG_COLOR = "0x0f172a"
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 FONT_CANDIDATES = [
     "C:/Windows/Fonts/arialbd.ttf",
@@ -21,43 +20,49 @@ FONT_CANDIDATES = [
 ]
 
 
-def _font(size: int) -> ImageFont.ImageFont:
-    for candidate in FONT_CANDIDATES:
+def _font(size: int, custom_path: str | None = None) -> ImageFont.ImageFont:
+    for candidate in ([custom_path] if custom_path else []) + FONT_CANDIDATES:
         if Path(candidate).exists():
             return ImageFont.truetype(candidate, size)
     return ImageFont.load_default()
 
 
-def render_overlay(text: str, path: Path) -> Path:
-    """Transparent 1920x1080 PNG holding the scene's on-screen text on a dark band."""
-    image = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    if text.strip():
+def render_overlay(text: str, path: Path, cfg: VideoSettings) -> Path:
+    """Transparent PNG, the size of the video, holding the scene's on-screen text on a band."""
+    cap = cfg.caption
+    image = Image.new("RGBA", (cfg.width, cfg.height), (0, 0, 0, 0))
+    if cap.enabled and text.strip():
         draw = ImageDraw.Draw(image)
-        font = _font(84)
-        lines = textwrap.wrap(text.strip(), width=30)
-        line_height = 104
+        font = _font(cap.font_size, cap.font_path)
+        lines = textwrap.wrap(text.strip(), width=cap.max_chars_per_line)
+        line_height = round(cap.font_size * 1.24)
         block_height = line_height * len(lines)
-        top = HEIGHT - 120 - block_height
-        draw.rectangle(
-            [0, top - 40, WIDTH, top + block_height + 30], fill=(0, 0, 0, 150)
-        )
+        if cap.position == "top":
+            top = cap.margin + 40
+        elif cap.position == "center":
+            top = (cfg.height - block_height) // 2
+        else:
+            top = cfg.height - cap.margin - block_height
+        band = (*ImageColor.getrgb(cap.band_color), round(255 * cap.band_opacity))
+        draw.rectangle([0, top - 40, cfg.width, top + block_height + 30], fill=band)
+        text_color = (*ImageColor.getrgb(cap.text_color), 255)
         for i, line in enumerate(lines):
             width = draw.textlength(line, font=font)
             draw.text(
-                ((WIDTH - width) / 2, top + i * line_height),
+                ((cfg.width - width) / 2, top + i * line_height),
                 line,
                 font=font,
-                fill=(255, 255, 255, 255),
+                fill=text_color,
             )
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path)
     return path
 
 
-def fetch_stock_clip(keywords: list[str], dest: Path) -> Path | None:
-    """Download a landscape HD clip from Pexels. Returns None if unavailable."""
+def fetch_stock_clip(keywords: list[str], dest: Path, cfg: VideoSettings) -> Path | None:
+    """Download a landscape HD clip from Pexels. Returns None if unavailable or switched off."""
     api_key = os.getenv("PEXELS_API_KEY")
-    if not api_key or not keywords:
+    if not cfg.stock_footage or not api_key or not keywords:
         return None
     if dest.exists():
         return dest
@@ -97,38 +102,44 @@ def _run(cmd: list[str]) -> None:
         raise RuntimeError(f"ffmpeg failed:\n{result.stderr[-1500:]}")
 
 
-def render_scene(scene: Scene, audio: Path | None, work_dir: Path, out_path: Path) -> Path:
-    overlay = render_overlay(scene.on_screen_text, work_dir / f"overlay_{scene.number:02d}.png")
-    clip = fetch_stock_clip(scene.footage_keywords, work_dir / f"clip_{scene.number:02d}.mp4")
+def render_scene(
+    scene: Scene, audio: Path | None, work_dir: Path, out_path: Path, cfg: VideoSettings
+) -> Path:
+    overlay = render_overlay(scene.on_screen_text, work_dir / f"overlay_{scene.number:02d}.png", cfg)
+    clip = fetch_stock_clip(scene.footage_keywords, work_dir / f"clip_{scene.number:02d}.mp4", cfg)
 
     has_audio = audio is not None and audio.exists()
     duration = (
-        MP3(str(audio)).info.length + 0.4 if has_audio else float(scene.duration_seconds)
+        MP3(str(audio)).info.length + cfg.scene_padding_seconds
+        if has_audio
+        else float(scene.duration_seconds)
     )
 
+    size = f"{cfg.width}x{cfg.height}"
+    background = "0x" + cfg.background_color.removeprefix("#")
     cmd = [FFMPEG, "-y"]
     if clip:
         cmd += ["-stream_loop", "-1", "-i", str(clip)]
     else:
-        cmd += ["-f", "lavfi", "-i", f"color=c={BG_COLOR}:s={WIDTH}x{HEIGHT}:r={FPS}"]
-    cmd += ["-loop", "1", "-framerate", str(FPS), "-i", str(overlay)]
+        cmd += ["-f", "lavfi", "-i", f"color=c={background}:s={size}:r={cfg.fps}"]
+    cmd += ["-loop", "1", "-framerate", str(cfg.fps), "-i", str(overlay)]
     if has_audio:
         cmd += ["-i", str(audio)]
     else:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
 
+    brighten = f",eq=brightness={cfg.footage_brightness}" if clip and cfg.footage_brightness else ""
     video_filter = (
-        f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
-        f"crop={WIDTH}:{HEIGHT},setsar=1,fps={FPS}"
-        + (",eq=brightness=-0.08" if clip else "")
-        + "[bg];"
+        f"[0:v]scale={cfg.width}:{cfg.height}:force_original_aspect_ratio=increase,"
+        f"crop={cfg.width}:{cfg.height},setsar=1,fps={cfg.fps}{brighten}[bg];"
         "[bg][1:v]overlay=0:0:format=auto[v]"
     )
     cmd += [
         "-filter_complex", video_filter,
         "-map", "[v]", "-map", "2:a",
         "-t", f"{duration:.2f}",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", cfg.encoder_preset, "-crf", str(cfg.quality_crf),
+        "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-ar", "44100", "-ac", "2",
         str(out_path),
     ]
@@ -141,8 +152,10 @@ def assemble_video(
     audio_dir: Path,
     out_dir: Path,
     on_scene: Callable[[int, int], None] | None = None,
+    settings: VideoSettings | None = None,
 ) -> Path:
     """Render every scene, then join them into out_dir/final.mp4."""
+    cfg = settings or load_settings().video
     work_dir = out_dir / "work"
     work_dir.mkdir(parents=True, exist_ok=True)
 
@@ -156,7 +169,7 @@ def assemble_video(
         else:
             # Render to a temp name and rename, so a crash never leaves a clip that looks finished.
             partial = scene_out.with_name(f"scene_{scene.number:02d}.part.mp4")
-            render_scene(scene, audio if audio.exists() else None, work_dir, partial)
+            render_scene(scene, audio if audio.exists() else None, work_dir, partial, cfg)
             partial.replace(scene_out)
             print(f"Rendered scene {scene.number}")
         scene_files.append(scene_out)

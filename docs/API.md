@@ -20,14 +20,32 @@ Set in `.env` or the environment.
 | `DATABASE_URL` | local SQLite file `output/content_flow.db` | Where jobs, steps and checkpoints are stored. Accepts a Spring-style JDBC string (`jdbc:sqlserver://host:1433;databaseName=...;user=...;password=...;trustServerCertificate=true;`) or a SQLAlchemy URL. See [Database](#database) |
 | `ODBC_DRIVER` | newest installed "ODBC Driver N for SQL Server" | Override the SQL Server ODBC driver name |
 | `JOBS_DIR` | `output/jobs` | Where each job's generated files (audio, video, markdown) are stored |
+| `PIPELINE_CONFIG` | `src/content_creater_flow/config/pipeline.yaml` | Path to the voiceover and video settings file. See [Pipeline settings](#pipeline-settings-pipelineyaml) |
 | `LLM_PROVIDER` | `auto` | `anthropic` (API key) or `claude_cli` (your logged-in Claude Code, no API key). `auto` uses the API when `ANTHROPIC_API_KEY` is set, otherwise the `claude` CLI |
 | `ANTHROPIC_API_KEY` | _(optional)_ | Claude API key. Not needed if you use the `claude_cli` provider |
 | `CLAUDE_CLI_PATH` | _(auto-detected)_ | Full path to the `claude` executable if it is not on `PATH` |
 | `ELEVENLABS_API_KEY` | _(optional)_ | Voiceover; skipped if unset |
-| `ELEVENLABS_VOICE_ID` | `21m00Tcm4TlvDq8ikWAM` ("Rachel") | Voice used for the voiceover step |
-| `ELEVENLABS_MODEL` | `eleven_multilingual_v2` | ElevenLabs model |
+| `ELEVENLABS_VOICE_ID` | `21m00Tcm4TlvDq8ikWAM` ("Rachel") | Voice used for the voiceover step. A `voice_id` written in `pipeline.yaml` wins over this |
+| `ELEVENLABS_MODEL` | `eleven_multilingual_v2` | ElevenLabs model. A `model` written in `pipeline.yaml` wins over this |
 | `PEXELS_API_KEY` | _(optional)_ | Stock footage; plain background if unset |
 | `LLM_MODEL` | `anthropic/claude-sonnet-5-5` (API), `sonnet` (CLI) | Override the model. With the CLI provider use an alias such as `sonnet` or `opus`, or a full model name |
+
+## Pipeline settings (`pipeline.yaml`)
+
+The voiceover and video steps are plain code, not AI agents, so they are not in `agents.yaml` or `tasks.yaml` (those are only prompts for Claude). Their settings are in **`src/content_creater_flow/config/pipeline.yaml`**. The shipped values are the defaults, so the file changes nothing until you edit it. API keys are not set here; they stay in `.env`.
+
+| Section | Settings |
+|---|---|
+| `voiceover` | `voice_id`, `model`, `stability`, `similarity_boost`, `style`, `speed`, `use_speaker_boost`. A value left `null` is not sent, and ElevenLabs uses its own default. |
+| `video` | `width`, `height` (even numbers), `fps`, `background_color`, `stock_footage` (turn Pexels off even if a key is set), `footage_brightness`, `scene_padding_seconds`, `encoder_preset`, `quality_crf` |
+| `video.caption` | `enabled`, `font_size`, `font_path`, `max_chars_per_line`, `text_color`, `band_color`, `band_opacity`, `position` (`bottom`, `center` or `top`), `margin` |
+
+How it behaves:
+
+- **No restart needed.** The file is read at the start of each job and each resume, so an edit applies to the next run.
+- **Precedence for voice and model:** a value in `pipeline.yaml`, then `ELEVENLABS_VOICE_ID` / `ELEVENLABS_MODEL` in `.env`, then the built-in default.
+- **Mistakes are caught early.** Every value is range-checked and unknown names are rejected (so `fpss: 30` is an error, not ignored). A bad file fails the job at the voiceover or video step, before any paid call, with a message naming the setting, for example `pipeline.yaml: video.fps: Input should be less than or equal to 60`. Fix the file and [resume](#post-jobsidresume) the job.
+- **Missing file** means all defaults. Use `PIPELINE_CONFIG` to keep the file somewhere else.
 
 ## Authentication
 
@@ -155,7 +173,9 @@ Describes the pipeline for display (the dashboard's **Pipeline** page): the agen
 
 - `receives_brief` and `receives_steps` are found from the `{placeholders}` in each task's description, so they show exactly what data an agent is given: your brief fields, and the saved output of earlier steps.
 - `pipeline` lists every stage in order, including the ones that are not agents (your approval, ElevenLabs, ffmpeg). `kind` is `input`, `agent`, `human`, `service` or `output`.
-- Service `settings` report configuration (voice, model, whether keys are set) and never include a key.
+- Service `settings` report the current configuration, taken from [`pipeline.yaml`](#pipeline-settings-pipelineyaml) (voice, model, video size, captions, whether keys are set), and never include a key.
+- `config_files` gives the relative path of `agents.yaml`, `tasks.yaml` and `pipeline.yaml`, so a UI can say where each step is configured.
+- `settings_error` is `null`, or a message naming the mistake when `pipeline.yaml` is invalid; the overview then shows the defaults instead of failing.
 
 **Errors:** `401`.
 

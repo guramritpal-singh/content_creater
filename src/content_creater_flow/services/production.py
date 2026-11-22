@@ -8,6 +8,7 @@ continues where it stopped instead of paying for the same work again.
 import os
 from pathlib import Path
 
+from content_creater_flow.config.pipeline import SettingsError, load_settings
 from content_creater_flow.models import Storyboard
 from content_creater_flow.services.progress import Progress
 from content_creater_flow.services.video import assemble_video
@@ -28,6 +29,16 @@ def produce(
     audio_dir = out_dir / "audio"
     scenes = storyboard.scenes
 
+    # Read pipeline.yaml once, before any paid call, so a typo fails fast and a resume picks up the fix.
+    try:
+        settings = load_settings()
+    except SettingsError:
+        for key in ("voiceover", "video"):
+            if progress.status(key) not in (None, "done"):
+                progress.start(key)  # so the failure is shown on the step it would have blocked
+                break
+        raise
+
     if voiceover and not progress.is_done("voiceover"):
         if not os.getenv("ELEVENLABS_API_KEY"):
             progress.skip("voiceover", "ELEVENLABS_API_KEY is not set")
@@ -37,7 +48,7 @@ def produce(
             for i, scene in enumerate(scenes, start=1):
                 path = audio_dir / f"scene_{scene.number:02d}.mp3"
                 if not _already_made(path):
-                    synthesize(scene.narration, path)
+                    synthesize(scene.narration, path, settings=settings)
                 parts.append(path)
                 progress.start("voiceover", f"Scene {i} of {len(scenes)}")
             # MP3 frames can be concatenated directly for a full-length narration track.
@@ -53,5 +64,6 @@ def produce(
             audio_dir,
             out_dir / "video",
             on_scene=lambda i, total: progress.start("video", f"Scene {i} of {total}"),
+            settings=settings.video,
         )
         progress.done("video")

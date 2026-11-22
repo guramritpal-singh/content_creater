@@ -22,6 +22,10 @@ instead. Optional keys go in `.env`: `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_
 SQL Server JDBC string (needs the Microsoft ODBC Driver 17/18) or any SQLAlchemy URL; tables are
 created automatically. With no `DATABASE_URL` a local SQLite file is used.
 
+**Configure voiceover and video:** the agents and prompts are in `crews/content_crew/config/`, and the
+settings for the two non-AI steps (voice and speaking style, video size, captions, quality) are in
+`src/content_creater_flow/config/pipeline.yaml`. Edits apply to the next job with no restart.
+
 **See the pipeline:** the dashboard's **Pipeline** page (backed by `GET /pipeline`) shows the agents, each task
 and how data flows from your brief to the finished video. It is read from the YAML config, so edit
 `config/agents.yaml` or `config/tasks.yaml` and the page follows.

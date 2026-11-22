@@ -11,11 +11,16 @@ from pathlib import Path
 
 import yaml
 
+from content_creater_flow.config.pipeline import (
+    PipelineSettings,
+    SettingsError,
+    load_settings,
+    settings_path,
+)
 from content_creater_flow.crews.content_crew.content_crew import STEP_TASKS
 from content_creater_flow.llm.factory import llm_info
 from content_creater_flow.services.progress import STEP_LABELS, plan_steps
-from content_creater_flow.services.video import FPS, HEIGHT, WIDTH
-from content_creater_flow.services.voiceover import DEFAULT_MODEL, DEFAULT_VOICE_ID
+from content_creater_flow.services.voiceover import resolve_model, resolve_voice_id
 
 CONFIG_DIR = Path(__file__).parent / "config"
 
@@ -84,7 +89,43 @@ def _tasks(tasks_cfg: dict) -> list[dict]:
     return tasks
 
 
-def _pipeline(tasks: list[dict]) -> list[dict]:
+def _voiceover_settings(settings: PipelineSettings) -> dict[str, str]:
+    cfg = settings.voiceover
+    shown = {
+        "Voice ID": resolve_voice_id(cfg),
+        "Model": resolve_model(cfg),
+        **{k.replace("_", " ").capitalize(): str(v) for k, v in cfg.voice_settings().items()},
+    }
+    shown["API key"] = "set" if os.getenv("ELEVENLABS_API_KEY") else "missing (step is skipped)"
+    return shown
+
+
+def _video_settings(settings: PipelineSettings) -> dict[str, str]:
+    cfg = settings.video
+    cap = cfg.caption
+    if not cfg.stock_footage:
+        footage = "off (disabled in pipeline.yaml)"
+    elif os.getenv("PEXELS_API_KEY"):
+        footage = "on"
+    else:
+        footage = "off (no PEXELS_API_KEY, plain background)"
+    return {
+        "Output": f"{cfg.width}x{cfg.height}, {cfg.fps} fps",
+        "Background": cfg.background_color,
+        "Stock footage (Pexels)": footage,
+        "Captions": f"{cap.font_size}px, {cap.position}" if cap.enabled else "off",
+        "Quality": f"crf {cfg.quality_crf}, {cfg.encoder_preset}",
+    }
+
+
+def _relative(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
     """Every stage in order, including the ones that are not crew agents."""
     task_for = {t["step"]: t for t in tasks}
     nodes: list[dict] = [
@@ -118,11 +159,7 @@ def _pipeline(tasks: list[dict]) -> list[dict]:
                 optional=True,
                 tool="ElevenLabs",
                 summary="Each scene's narration is turned into an MP3, then joined into one narration track.",
-                settings={
-                    "Voice ID": os.getenv("ELEVENLABS_VOICE_ID") or DEFAULT_VOICE_ID,
-                    "Model": os.getenv("ELEVENLABS_MODEL", DEFAULT_MODEL),
-                    "API key": "set" if os.getenv("ELEVENLABS_API_KEY") else "missing (step is skipped)",
-                },
+                settings=_voiceover_settings(settings),
             )
         elif key == "video":
             node.update(
@@ -133,10 +170,7 @@ def _pipeline(tasks: list[dict]) -> list[dict]:
                     "Each scene becomes a clip: stock footage (or a plain background), the "
                     "on-screen text, and that scene's voiceover. The clips are joined into one video."
                 ),
-                settings={
-                    "Output": f"{WIDTH}x{HEIGHT}, {FPS} fps",
-                    "Stock footage (Pexels)": "on" if os.getenv("PEXELS_API_KEY") else "off (plain background)",
-                },
+                settings=_video_settings(settings),
             )
         nodes.append(node)
 
@@ -161,11 +195,21 @@ def _pipeline(tasks: list[dict]) -> list[dict]:
 def describe() -> dict:
     agents_cfg, tasks_cfg = _load("agents.yaml"), _load("tasks.yaml")
     tasks = _tasks(tasks_cfg)
+    try:
+        settings, settings_error = load_settings(), None
+    except SettingsError as exc:
+        settings, settings_error = PipelineSettings(), str(exc)  # show defaults, and say what is wrong
     return {
         "llm": llm_info(),
         "agents": _agents(agents_cfg, tasks_cfg),
         "tasks": tasks,
-        "pipeline": _pipeline(tasks),
+        "pipeline": _pipeline(tasks, settings),
         "brief_fields": BRIEF_FIELDS,
         "step_outputs": STEP_OUTPUTS,
+        "config_files": {
+            "agents": _relative(CONFIG_DIR / "agents.yaml"),
+            "tasks": _relative(CONFIG_DIR / "tasks.yaml"),
+            "pipeline": _relative(settings_path()),
+        },
+        "settings_error": settings_error,
     }

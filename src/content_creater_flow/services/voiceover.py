@@ -3,26 +3,42 @@ from pathlib import Path
 
 import requests
 
+from content_creater_flow.config.pipeline import PipelineSettings, VoiceoverSettings, load_settings
+
 API_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 DEFAULT_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"  # "Rachel", a stock ElevenLabs voice
 DEFAULT_MODEL = "eleven_multilingual_v2"
 
 
-def synthesize(text: str, out_path: Path, voice_id: str | None = None) -> Path:
+def resolve_voice_id(cfg: VoiceoverSettings) -> str:
+    """pipeline.yaml wins, then ELEVENLABS_VOICE_ID, then the built-in default."""
+    return cfg.voice_id or os.getenv("ELEVENLABS_VOICE_ID") or DEFAULT_VOICE_ID
+
+
+def resolve_model(cfg: VoiceoverSettings) -> str:
+    return cfg.model or os.getenv("ELEVENLABS_MODEL") or DEFAULT_MODEL
+
+
+def synthesize(
+    text: str,
+    out_path: Path,
+    voice_id: str | None = None,
+    settings: PipelineSettings | None = None,
+) -> Path:
     """Render `text` to an MP3 file with ElevenLabs and return the path."""
     api_key = os.getenv("ELEVENLABS_API_KEY")
     if not api_key:
         raise RuntimeError("ELEVENLABS_API_KEY is not set")
 
-    voice = voice_id or os.getenv("ELEVENLABS_VOICE_ID") or DEFAULT_VOICE_ID
+    cfg = (settings or load_settings()).voiceover
+    payload = {"text": text, "model_id": resolve_model(cfg)}
+    if voice_settings := cfg.voice_settings():
+        payload["voice_settings"] = voice_settings
+
     response = requests.post(
-        API_URL.format(voice_id=voice),
+        API_URL.format(voice_id=voice_id or resolve_voice_id(cfg)),
         headers={"xi-api-key": api_key, "Accept": "audio/mpeg"},
-        json={
-            "text": text,
-            "model_id": os.getenv("ELEVENLABS_MODEL", DEFAULT_MODEL),
-            "voice_settings": {"stability": 0.5, "similarity_boost": 0.75},
-        },
+        json=payload,
         timeout=120,
     )
     if not response.ok:

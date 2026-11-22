@@ -1,0 +1,50 @@
+# Settings for the pipeline steps that are plain code, not AI agents:
+# the voiceover (ElevenLabs) and the video (ffmpeg).
+#
+# The agents and their prompts are in crews/content_crew/config/agents.yaml and tasks.yaml.
+# API keys stay in the backend's .env (ELEVENLABS_API_KEY, PEXELS_API_KEY) and never go here.
+#
+# Changes apply to the next job (or the next resume); no restart is needed. A mistake in this
+# file fails the job with a message naming the setting, and you can fix it and resume.
+# The values below are the defaults, so the file does nothing until you change something.
+
+voiceover:
+  # null falls back to ELEVENLABS_VOICE_ID / ELEVENLABS_MODEL in .env, then to a built-in default.
+  # A value written here wins over .env.
+  voice_id: null
+  model: null
+
+  # How the voice sounds. Leave a value null to use ElevenLabs' own default for it.
+  stability: 0.5            # 0 to 1. Lower = more expressive, higher = steadier.
+  similarity_boost: 0.75    # 0 to 1. How closely to stick to the original voice.
+  style: null               # 0 to 1. Exaggerates the speaking style (not all models support it).
+  speed: null               # 0.7 to 1.2. 1.0 = normal speed.
+  use_speaker_boost: null   # true / false
+
+video:
+  width: 1920               # Even numbers only.
+  height: 1080
+  fps: 30                   # 1 to 60
+  background_color: "#0f172a"   # Used when a scene has no stock footage.
+
+  # Stock footage needs PEXELS_API_KEY in .env. Set false to never use it, even if the key is set.
+  stock_footage: true
+  footage_brightness: -0.08     # -1 to 1. Slightly darker footage keeps the captions readable.
+
+  scene_padding_seconds: 0.4    # Pause added after each scene's narration.
+
+  # Encoding: smaller preset = faster but bigger file; lower crf = better quality, bigger file.
+  encoder_preset: veryfast      # ultrafast ... veryslow
+  quality_crf: 22               # 0 to 51. About 18 to 28 is the useful range.
+
+  # The on-screen text of each scene (written by the scene director agent).
+  caption:
+    enabled: true
+    font_size: 84
+    font_path: null             # null finds a bold system font. Or a path to a .ttf file.
+    max_chars_per_line: 30
+    text_color: "#ffffff"
+    band_color: "#000000"       # The strip behind the text.
+    band_opacity: 0.6           # 0 = no strip, 1 = solid.
+    position: bottom            # bottom, center or top
+    margin: 120                 # Pixels from the bottom or top edge.
