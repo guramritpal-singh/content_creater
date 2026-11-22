@@ -44,4 +44,8 @@ export interface PipelineOverview {
   pipeline: PipelineNode[];
   brief_fields: Record<string, string>;
   step_outputs: Record<string, string>;
+  /** Where each kind of step is configured, relative to the backend folder. */
+  config_files?: { agents: string; tasks: string; pipeline: string };
+  /** Set when pipeline.yaml has a mistake; the page shows defaults until it is fixed. */
+  settings_error?: string | null;
 }

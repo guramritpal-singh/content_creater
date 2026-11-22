@@ -14,7 +14,24 @@ async function PipelineLoader() {
       </p>
     );
   }
-  return <PipelineMap overview={pipeline} />;
+  return (
+    <div className="space-y-6">
+      {pipeline.settings_error && (
+        <div
+          role="alert"
+          className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+        >
+          <p className="font-medium">There is a mistake in the pipeline settings file.</p>
+          <p className="mt-1 font-mono text-xs break-words">{pipeline.settings_error}</p>
+          <p className="mt-1 text-xs">
+            This page shows the defaults until it is fixed, and jobs will fail at the voiceover or
+            video step. Fix the file, then resume the job.
+          </p>
+        </div>
+      )}
+      <PipelineMap overview={pipeline} />
+    </div>
+  );
 }
 
 export default function PipelinePage() {

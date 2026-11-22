@@ -158,6 +158,127 @@ function who(node: PipelineNode, agents: Map<string, CrewAgent>): string {
   return KIND_LABEL[node.kind];
 }
 
+
+/** A crew is a run of consecutive steps done by the same kind of worker. */
+interface Group {
+  id: string;
+  crewKind?: "agent" | "service";
+  crewNumber?: number;
+  nodes: PipelineNode[];
+}
+
+function buildGroups(pipeline: PipelineNode[]): { groups: Group[]; numbers: Map<string, number> } {
+  const groups: Group[] = [];
+  const numbers = new Map<string, number>();
+  let crews = 0;
+  let task = 0;
+  for (const node of pipeline) {
+    const crewKind =
+      node.kind === "agent" ? "agent" : node.kind === "service" ? "service" : undefined;
+    if (crewKind) numbers.set(node.key, ++task);
+    const last = groups[groups.length - 1];
+    if (crewKind && last?.crewKind === crewKind) {
+      last.nodes.push(node);
+    } else if (crewKind) {
+      groups.push({ id: `crew-${++crews}`, crewKind, crewNumber: crews, nodes: [node] });
+    } else {
+      groups.push({ id: node.key, nodes: [node] });
+    }
+  }
+  return { groups, numbers };
+}
+
+const CREW_TEXT = {
+  agent: {
+    title: "Content crew",
+    subtitle: "AI agents (Claude) write the content, one task after another.",
+  },
+  service: {
+    title: "Production steps",
+    subtitle:
+      "Turns the approved script into audio, then video. Plain code and tools, not AI agents.",
+  },
+};
+
+function Connector({ label }: { label?: string }) {
+  return (
+    <div
+      className="flex items-center gap-2 py-1 pl-6 text-[11px] text-slate-400"
+      aria-hidden="true"
+    >
+      <span className="flex flex-col items-center leading-none">
+        <span className="h-3 w-px bg-slate-300 dark:bg-slate-600" />
+        <span>▾</span>
+      </span>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function NodeCard({
+  node,
+  number,
+  active,
+  onSelect,
+  roleText,
+  reads,
+}: {
+  node: PipelineNode;
+  number?: number;
+  active: boolean;
+  onSelect: () => void;
+  roleText: string;
+  reads: string[];
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={active}
+      className={`w-full rounded-lg border border-l-4 bg-white p-3 text-left transition-shadow hover:shadow-md dark:bg-slate-900 ${
+        ACCENT[node.kind]
+      } ${node.optional ? "border-dashed" : ""} ${
+        active
+          ? "border-slate-400 shadow-md ring-2 ring-red-500 dark:border-slate-500"
+          : "border-slate-200 dark:border-slate-800"
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <span className="text-2xl leading-none" aria-hidden="true">
+          {ICONS[node.key]}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {number !== undefined && (
+              <span
+                className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                title={`Task ${number}`}
+              >
+                {number}
+              </span>
+            )}
+            <span className="text-sm font-semibold">{node.label}</span>
+            {node.optional && (
+              <Tag className="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                optional
+              </Tag>
+            )}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">{roleText}</div>
+          {reads.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              <span className="text-[11px] text-slate-400">reads</span>
+              {reads.map((s) => (
+                <DataChip key={s} name={s} kind="step" />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </button>
+  );
+}
+
 export default function PipelineMap({ overview }: { overview: PipelineOverview }) {
   const agents = new Map(overview.agents.map((a) => [a.key, a]));
   const tasks = new Map(overview.tasks.map((t) => [t.key, t]));
@@ -165,17 +286,28 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
   const node = overview.pipeline.find((n) => n.key === selected) ?? overview.pipeline[0];
   const agent = node.agent ? agents.get(node.agent) : undefined;
   const task: CrewTask | undefined = node.task ? tasks.get(node.task) : undefined;
-  const agentSteps = overview.pipeline.filter((n) => n.kind === "agent").length;
-  const otherSteps = overview.pipeline.filter((n) => ["human", "service"].includes(n.kind)).length;
+  const { groups, numbers } = buildGroups(overview.pipeline);
+  const crewCount = groups.filter((g) => g.crewKind === "agent").length;
+  const productionSteps = groups
+    .filter((g) => g.crewKind === "service")
+    .reduce((total, g) => total + g.nodes.length, 0);
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Tag className="bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">
-          {overview.agents.length} agents
+        <Tag className="bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900">
+          {crewCount} {crewCount === 1 ? "crew" : "crews"}
         </Tag>
+        <Tag className="bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">
+          {overview.agents.length} AI agents
+        </Tag>
+        {productionSteps > 0 && (
+          <Tag className="bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+            {productionSteps} production steps
+          </Tag>
+        )}
         <Tag className="bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-          {agentSteps} AI steps + {otherSteps} more
+          one task at a time, in order
         </Tag>
         <span className="text-slate-500 dark:text-slate-400">
           Model: {overview.llm.label} · <span className="font-mono">{overview.llm.model}</span>
@@ -183,69 +315,83 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
-        {/* The pipeline, top to bottom */}
-        <ol aria-label="Pipeline" className="space-y-0">
-          {overview.pipeline.map((n, i) => {
-            const active = n.key === selected;
-            const reads = n.task ? tasks.get(n.task) : undefined;
-            return (
-              <li key={n.key}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(n.key)}
-                  aria-pressed={active}
-                  className={`w-full rounded-lg border border-l-4 bg-white p-3 text-left transition-shadow hover:shadow-md dark:bg-slate-900 ${
-                    ACCENT[n.kind]
-                  } ${n.optional ? "border-dashed" : ""} ${
-                    active
-                      ? "border-slate-400 shadow-md ring-2 ring-red-500 dark:border-slate-500"
-                      : "border-slate-200 dark:border-slate-800"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="text-2xl leading-none" aria-hidden="true">
-                      {ICONS[n.key]}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold">{n.label}</span>
-                        {n.optional && (
-                          <Tag className="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                            optional
-                          </Tag>
-                        )}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {who(n, agents)}
-                      </div>
-                      {reads && reads.receives_steps.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                          <span className="text-[11px] text-slate-400">reads</span>
-                          {reads.receives_steps.map((s) => (
-                            <DataChip key={s} name={s} kind="step" />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </button>
+        {/* The pipeline, top to bottom: two crews with a hand-off between them */}
+        <div aria-label="Pipeline" className="space-y-0">
+          {groups.map((g, gi) => {
+            const lastNode = g.nodes[g.nodes.length - 1];
+            const connector =
+              gi < groups.length - 1 ? <Connector label={FLOWS[lastNode.key]} /> : null;
 
-                {i < overview.pipeline.length - 1 && (
-                  <div
-                    className="flex items-center gap-2 py-1 pl-6 text-[11px] text-slate-400"
-                    aria-hidden="true"
-                  >
-                    <span className="flex flex-col items-center leading-none">
-                      <span className="h-3 w-px bg-slate-300 dark:bg-slate-600" />
-                      <span>▾</span>
-                    </span>
-                    <span>{FLOWS[n.key]}</span>
-                  </div>
-                )}
-              </li>
+            const card = (n: PipelineNode) => (
+              <NodeCard
+                node={n}
+                number={numbers.get(n.key)}
+                active={n.key === selected}
+                onSelect={() => setSelected(n.key)}
+                roleText={who(n, agents)}
+                reads={n.task ? (tasks.get(n.task)?.receives_steps ?? []) : []}
+              />
+            );
+
+            if (!g.crewKind) {
+              return (
+                <Fragment key={g.id}>
+                  {card(g.nodes[0])}
+                  {connector}
+                </Fragment>
+              );
+            }
+
+            const text = CREW_TEXT[g.crewKind];
+            return (
+              <Fragment key={g.id}>
+                <section
+                  aria-label={
+                    g.crewKind === "agent" ? `Crew ${g.crewNumber}: ${text.title}` : text.title
+                  }
+                  className="rounded-xl border border-slate-200 bg-slate-100/70 p-3 dark:border-slate-800 dark:bg-slate-900/50"
+                >
+                  <header className="mb-3 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Tag className="bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900">
+                        {g.crewKind === "agent" ? `CREW ${g.crewNumber}` : "CODE"}
+                      </Tag>
+                      <h2 className="text-sm font-semibold">{text.title}</h2>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {g.nodes.length}{" "}
+                        {g.crewKind === "agent"
+                          ? g.nodes.length === 1 ? "task" : "tasks"
+                          : g.nodes.length === 1 ? "step" : "steps"}
+                        , in order
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{text.subtitle}</p>
+                    <ul className="flex flex-wrap gap-1.5" aria-label="Members">
+                      {g.nodes.map((n) => (
+                        <li
+                          key={n.key}
+                          className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] dark:border-slate-600 dark:bg-slate-900"
+                        >
+                          <span aria-hidden="true">{ICONS[n.key]} </span>
+                          {who(n, agents)}
+                        </li>
+                      ))}
+                    </ul>
+                  </header>
+                  <ol className="space-y-0">
+                    {g.nodes.map((n, i) => (
+                      <li key={n.key}>
+                        {card(n)}
+                        {i < g.nodes.length - 1 && <Connector label={FLOWS[n.key]} />}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+                {connector}
+              </Fragment>
             );
           })}
-        </ol>
+        </div>
 
         {/* Details of the selected step */}
         <article
@@ -322,6 +468,12 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
                     <span className="text-slate-500 dark:text-slate-400">{node.produces}</span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
+                    This agent is defined in{" "}
+                    <code className="font-mono">{overview.config_files?.agents ?? "agents.yaml"}</code>{" "}
+                    and its task in{" "}
+                    <code className="font-mono">{overview.config_files?.tasks ?? "tasks.yaml"}</code>.
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     <DataChip name="blue" kind="brief" /> comes from your brief.{" "}
                     <DataChip name="violet" kind="step" /> is the saved output of an earlier step.
                     Each output is saved when its step finishes, so a failed job resumes without
@@ -362,8 +514,12 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
                     ))}
                   </dl>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Set in the backend&apos;s <code className="font-mono">.env</code>. Keys are never
-                    shown here.
+                    Edit these in{" "}
+                    <code className="font-mono">
+                      {overview.config_files?.pipeline ?? "config/pipeline.yaml"}
+                    </code>
+                    . Changes apply to the next job, with no restart. API keys stay in{" "}
+                    <code className="font-mono">.env</code> and are never shown here.
                   </p>
                 </Section>
               )}
@@ -381,44 +537,6 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
           )}
         </article>
       </div>
-
-      {/* The crew as a roster */}
-      <section aria-label="The crew" className="space-y-3">
-        <h2 className="text-lg font-semibold">The crew</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {overview.agents.map((a) => {
-            const step = overview.pipeline.find((n) => n.agent === a.key);
-            return (
-              <div
-                key={a.key}
-                className="space-y-2 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl" aria-hidden="true">
-                    {step ? ICONS[step.key] : "🤖"}
-                  </span>
-                  <h3 className="font-semibold">{a.role}</h3>
-                </div>
-                <p className="line-clamp-3 text-sm text-slate-600 dark:text-slate-300">
-                  <WithChips text={a.goal} overview={overview} />
-                </p>
-                {step && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelected(step.key);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                    className="rounded-full border border-slate-300 px-3 py-1 text-xs hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
-                  >
-                    Task: {step.label} →
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
     </div>
   );
 }
