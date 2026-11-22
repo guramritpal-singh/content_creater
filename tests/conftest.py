@@ -9,7 +9,7 @@ from content_creater_flow.crews.content_crew.content_crew import ContentCrew
 from content_creater_flow.jobs import service
 from content_creater_flow.models import Scene, Storyboard
 from content_creater_flow.persistence import engine
-from content_creater_flow.services import production
+from content_creater_flow.media import studio as production
 
 STORYBOARD = Storyboard(
     scenes=[Scene(number=1, narration="n", visual_direction="v", duration_seconds=3)]
@@ -29,6 +29,7 @@ class Fakes:
         self.crew_inputs: dict[str, dict] = {}
         self.synth_calls: list[str] = []  # narration text sent to the voice service
         self.video_calls = 0
+        self.rendered_visuals = None  # what the video step was given for each scene
         self.fail_steps: set[str] = set()
         self.fail_produce = False  # makes the voice service fail
         self.fail_video = False  # makes the video render fail
@@ -51,7 +52,8 @@ class Fakes:
         path.write_bytes(b"mp3")
         return path
 
-    def assemble_video(self, storyboard, audio_dir, out_dir, on_scene=None, settings=None):
+    def assemble_video(self, storyboard, audio_dir, out_dir, on_scene=None, settings=None, visuals=None, image_motion="ken_burns"):
+        self.rendered_visuals = visuals
         if self.fail_video:
             raise RuntimeError("ffmpeg down")
         self.video_calls += 1

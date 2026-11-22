@@ -16,7 +16,7 @@ uv run serve            # start the API on http://127.0.0.1:8000  (docs at /docs
 **LLM:** with no `ANTHROPIC_API_KEY`, the agents use your logged-in
 [Claude Code](https://claude.com/claude-code) CLI (your Claude plan). Set the key to use the API
 instead. Optional keys go in `.env`: `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` (voiceover),
-`PEXELS_API_KEY` (stock footage), `API_KEY` (protect the API).
+`PEXELS_API_KEY` (stock footage), `FAL_KEY` or `REPLICATE_API_TOKEN` (AI images/video), `API_KEY` (protect the API).
 
 **Database:** jobs and workflow state are stored in a database. Set `DATABASE_URL` in `.env` to a
 SQL Server JDBC string (needs the Microsoft ODBC Driver 17/18) or any SQLAlchemy URL; tables are
@@ -29,6 +29,10 @@ settings for the two non-AI steps (voice and speaking style, video size, caption
 **See the pipeline:** the dashboard's **Pipeline** page (backed by `GET /pipeline`) shows the agents, each task
 and how data flows from your brief to the finished video. It is read from the YAML config, so edit
 `config/agents.yaml` or `config/tasks.yaml` and the page follows.
+
+**Logs:** every job writes its own `job.log` (in `output/jobs/<id>/`) with each step, decision, timing and
+error, with the job id on every line; read it from the job page, `GET /jobs/{id}/logs`, or the file. Set
+`LOG_LEVEL=DEBUG` for more detail. Keys and passwords are never written.
 
 **Plan by chatting:** `POST /brief/chat` (used by the dashboard's chat window) turns a rough idea into
 a complete brief through a short conversation with Claude, then you create the job from it.
@@ -67,12 +71,15 @@ src/content_creater_flow/
 │   └── server.py         `serve` entry point (uvicorn)
 ├── cli/commands.py     kickoff, run_with_trigger, resume, plot
 ├── brief/              the chat assistant that turns an idea into a job request
+├── logs/               per-job logging: job context, job.log files, secret redaction
 ├── jobs/               job lifecycle: create, run, approve, reject, resume (no HTTP)
 ├── flows/              the CrewAI Flow; every step is checkpointed
 ├── crews/content_crew/ agents and tasks (config/*.yaml)
 ├── llm/                picks the Anthropic API or the Claude Code CLI
 ├── persistence/        database: schema, engine, JDBC URL parsing, repository
-├── services/           progress tracking, voiceover, video assembly, production
+├── media/              the production layer: studio.py (orchestrates), audio/ (ElevenLabs),
+│                       visuals/ (stock, fal.ai, Replicate, fallbacks), video/ (ffmpeg assembly)
+├── services/           step progress tracking
 ├── models/             Scene and Storyboard
 └── tools/              CrewAI tools agents can call (none yet)
 tests/                  pytest suite
@@ -80,7 +87,7 @@ docs/API.md             API reference
 ```
 
 Dependencies point one way: `api` and `cli` call `jobs`, which runs `flows`; flows use `crews`,
-`services`, `llm` and `persistence`. Nothing in the lower layers imports `api` or `cli`.
+`media`, `services`, `llm` and `persistence`. Nothing in the lower layers imports `api` or `cli`.
 
 ## How a job runs
 
@@ -90,7 +97,7 @@ Dependencies point one way: `api` and `cli` call `jobs`, which runs `flows`; flo
 3. With `require_approval`, the job pauses as `awaiting_approval` until you approve or reject the draft. With
    `require_video_approval` it pauses again after the voiceover, so you can listen and then render the video
    or finish with just the audio.
-4. Voiceover and video are produced; `GET /jobs/{id}` shows step-by-step progress throughout.
+4. Voiceover, visuals and video are produced (visuals are a separate step for AI modes); `GET /jobs/{id}` shows step-by-step progress throughout.
 
 **Resume:** if a step fails (say the voiceover), `POST /jobs/{id}/resume` (or `uv run resume <id>`)
 continues from that step. Finished steps are not repeated, so no Claude or ElevenLabs credits are

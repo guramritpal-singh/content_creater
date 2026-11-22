@@ -19,6 +19,8 @@ Set in `.env` or the environment.
 | `MAX_CONCURRENT_JOBS` | `1` | Jobs run at once; the rest wait as `queued` |
 | `DATABASE_URL` | local SQLite file `output/content_flow.db` | Where jobs, steps and checkpoints are stored. Accepts a Spring-style JDBC string (`jdbc:sqlserver://host:1433;databaseName=...;user=...;password=...;trustServerCertificate=true;`) or a SQLAlchemy URL. See [Database](#database) |
 | `ODBC_DRIVER` | newest installed "ODBC Driver N for SQL Server" | Override the SQL Server ODBC driver name |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR`. `DEBUG` adds per-scene progress details and the ffmpeg commands. See [Logging](#logging) |
+| `LOG_MAX_BYTES` | `5000000` | Largest a single job's `job.log` may grow; after that it stops with a note |
 | `JOBS_DIR` | `output/jobs` | Where each job's generated files (audio, video, markdown) are stored |
 | `PIPELINE_CONFIG` | `src/content_creater_flow/config/pipeline.yaml` | Path to the voiceover and video settings file. See [Pipeline settings](#pipeline-settings-pipelineyaml) |
 | `LLM_PROVIDER` | `auto` | `anthropic` (API key) or `claude_cli` (your logged-in Claude Code, no API key). `auto` uses the API when `ANTHROPIC_API_KEY` is set, otherwise the `claude` CLI |
@@ -28,6 +30,8 @@ Set in `.env` or the environment.
 | `ELEVENLABS_VOICE_ID` | `21m00Tcm4TlvDq8ikWAM` ("Rachel") | Voice used for the voiceover step. A `voice_id` written in `pipeline.yaml` wins over this |
 | `ELEVENLABS_MODEL` | `eleven_multilingual_v2` | ElevenLabs model. A `model` written in `pipeline.yaml` wins over this |
 | `PEXELS_API_KEY` | _(optional)_ | Stock footage; plain background if unset |
+| `FAL_KEY` | _(optional)_ | fal.ai key, for `visuals: ai_image` / `ai_video` when `visuals.provider` is `fal` (the default) |
+| `REPLICATE_API_TOKEN` | _(optional)_ | Replicate token, when `visuals.provider` is `replicate` |
 | `LLM_MODEL` | `anthropic/claude-sonnet-5-5` (API), `sonnet` (CLI) | Override the model. With the CLI provider use an alias such as `sonnet` or `opus`, or a full model name |
 
 ## Pipeline settings (`pipeline.yaml`)
@@ -39,12 +43,17 @@ The voiceover and video steps are plain code, not AI agents, so they are not in 
 | `voiceover` | `voice_id`, `model`, `stability`, `similarity_boost`, `style`, `speed`, `use_speaker_boost`. A value left `null` is not sent, and ElevenLabs uses its own default. |
 | `video` | `width`, `height` (even numbers), `fps`, `background_color`, `stock_footage` (turn Pexels off even if a key is set), `footage_brightness`, `scene_padding_seconds`, `encoder_preset`, `quality_crf` |
 | `video.caption` | `enabled`, `font_size`, `font_path`, `max_chars_per_line`, `text_color`, `band_color`, `band_opacity`, `position` (`bottom`, `center` or `top`), `margin` |
+| `visuals` | `default` (`plain`, `stock`, `own`, `ai_image`, `ai_video`), `footage_folder`, `provider` (`fal` or `replicate`), `style` (appended to every picture prompt), `fallback` (`stock`, `plain` or `fail`), `max_ai_scenes`, `image_motion` (`ken_burns` or `none`), `timeout_seconds`, `concurrency` |
+| `visuals.fal` / `visuals.replicate` | `image_model`, `image_input`, `video_model`, `video_input`: the model to run and extra input passed to it as-is |
+
+**Media layer.** Audio, visuals and video assembly live in `media/`, behind one orchestrator (`media/studio.py`). Visuals are provider based: stock footage (Pexels), fal.ai and Replicate each take a scene and return a picture or clip, saved in `visuals/` with a `manifest.json`. AI pictures get a slow zoom so they are not frozen on screen; clips are looped to the narration. The model names and inputs in `pipeline.yaml` are starting points: check them against the provider's current model list before relying on them, especially the video models. The fal.ai and Replicate adapters follow the services' documented REST APIs and are covered by tests against a faked network, but have not been run against the live services.
 
 How it behaves:
 
 - **No restart needed.** The file is read at the start of each job and each resume, so an edit applies to the next run.
 - **Precedence for voice and model:** a value in `pipeline.yaml`, then `ELEVENLABS_VOICE_ID` / `ELEVENLABS_MODEL` in `.env`, then the built-in default.
 - **Mistakes are caught early.** Every value is range-checked and unknown names are rejected (so `fpss: 30` is an error, not ignored). A bad file fails the job at the voiceover or video step, before any paid call, with a message naming the setting, for example `pipeline.yaml: video.fps: Input should be less than or equal to 60`. Fix the file and [resume](#post-jobsidresume) the job.
+- **Dashboard overrides.** The `visuals` section can also be changed from the dashboard's Settings page. Those values are saved in the database (table `app_settings`) and laid over the file, key by key; `pipeline.yaml` itself is never rewritten. A model's `*_input` dict is replaced whole, not merged. Reset on the page (or `DELETE /settings/pipeline/visuals`) deletes the saved values so the file applies again. See [Settings](#settings).
 - **Missing file** means all defaults. Use `PIPELINE_CONFIG` to keep the file somewhere else.
 
 ## Authentication
@@ -99,7 +108,7 @@ Poll `GET /jobs/{id}` until the status is `completed`, `failed` or `rejected`, o
 - Step `status` is `pending`, `running`, `done`, `skipped` or `failed`.
 - `attempts` counts how many times the step has started, so a resumed step shows 2 or more.
 - `detail` carries extra info, such as `"Scene 3 of 12"` during voiceover and video, or the failure message.
-- The list only contains steps that apply: `review` appears only with `require_approval`, `voiceover` only if `voiceover` is true, `audio_review` only with `require_video_approval` and when both voiceover and video are on, and `video` only if `make_video` is true. The order is `review`, `voiceover`, `audio_review`, `video`.
+- The list only contains steps that apply: `review` appears only with `require_approval`, `voiceover` only if `voiceover` is true, `audio_review` only with `require_video_approval` and when both voiceover and video are on, and `visuals` only for the AI modes (`ai_image`, `ai_video`) with `make_video`, and `video` only if `make_video` is true. The order is `review`, `voiceover`, `audio_review`, `visuals`, `video`. Stock footage is fetched inside the `video` step.
 
 ## Checkpoints and resume
 
@@ -241,6 +250,7 @@ Starts a job and returns immediately.
 | `make_video` | boolean | no | `true` | Assemble `video/final.mp4`. Without voiceover audio, scenes use their estimated duration and are silent |
 | `require_approval` | boolean | no | `false` | Pause after the draft (script, storyboard, title/description) with status `awaiting_approval`, until you call `approve` or `reject`. Ignored if both `voiceover` and `make_video` are false, since there is nothing to approve before |
 | `require_video_approval` | boolean | no | `false` | Pause after the voiceover and before the video, so you can listen first. Then call `approve` to render the video, or `finish` to stop with just the audio. Independent of `require_approval`. Ignored unless both `voiceover` and `make_video` are true. If the voiceover is skipped (no ElevenLabs key) there is nothing to hear, so this pause is skipped too |
+| `visuals` | string | no | `"default"` | What the video shows behind the narration: `default` (use `visuals.default` from `pipeline.yaml`, normally `stock`), `stock` (Pexels footage), `own` (your own clips, see below), `ai_image` (one AI picture per scene, slowly zoomed), `ai_video` (one AI clip per scene), or `plain` (colour background). AI modes add a `visuals` step and write `visuals/` files plus `visuals/manifest.json` (provider, model, prompt and any fallback note per scene). If the service fails or its key is missing, the scene falls back as set by `visuals.fallback` (`stock`, `plain`, or `fail` to stop the job). No more than `visuals.max_ai_scenes` scenes are generated. On resume, scenes already generated are reused, not paid for again |
 
 Minimal example:
 ```json
@@ -362,6 +372,34 @@ Resumes a `failed` job. The status becomes `queued` immediately, `error` is clea
 
 `GET /jobs/{id}` tells you in advance: it includes `"resumable": true` and `"resume_from": "voiceover"` (the key of the step it would continue from) for failed jobs.
 
+### `GET /jobs/{id}/logs`
+
+A job's log, in complete lines. Poll it to follow a running job. See [Logging](#logging) for what is recorded.
+
+| Query | Default | Meaning |
+|---|---|---|
+| `offset` | `0` | Byte position to continue from: the `next_offset` of the previous response |
+| `tail` | _(none)_ | Return only the last N lines (1 to 5000), for the first load |
+
+**Response `200`**
+
+```json
+{
+  "job_id": "3f9a1c0b7e21",
+  "lines": [
+    "2026-11-21 10:05:01 INFO    [3f9a1c0b7e21] jobs.service: Job started (attempt 1)",
+    "2026-11-21 10:05:01 INFO    [3f9a1c0b7e21] steps: research: started (attempt 1)"
+  ],
+  "next_offset": 4182,
+  "size": 4182
+}
+```
+
+- Only finished lines are returned, so you never see half of one. Pass `next_offset` back as `offset` to get just what is new (an empty `lines` means nothing new yet).
+- A job with no log yet returns an empty `lines` and `next_offset` 0.
+
+**Errors:** `401`; `404` (unknown job); `422` (negative `offset`, or `tail` outside 1 to 5000).
+
 ### `GET /jobs/{id}/files/{path}`
 
 Downloads one output file. `path` is a value from the job's `files` array and may contain slashes, for example `video/final.mp4`.
@@ -380,6 +418,36 @@ Downloads one output file. `path` is a value from the job's `files` array and ma
 | `audio/scene_NN.mp3` | `voiceover` on and ElevenLabs key set | One voiceover clip per scene |
 | `audio/narration.mp3` | same | All scenes joined |
 | `video/final.mp4` | `make_video` on | 1920x1080, 30 fps H.264 + AAC |
+| `job.log` | always | The job's log: every step, decision, timing and error. See [Logging](#logging) |
+
+## Logging
+
+Every job has its own log, `job.log`, in its folder (`<JOBS_DIR>/<id>/job.log`), and the same lines go to the console where the server runs. Each line says when it happened, the level, which job it belongs to, and which part of the code wrote it:
+
+```
+2026-11-21 10:05:03 INFO    [3f9a1c0b7e21] steps: voiceover: started (attempt 1)
+2026-11-21 10:05:03 INFO    [3f9a1c0b7e21] services.production: Voiceover scene 1 of 9: 412 chars of narration
+2026-11-21 10:05:07 INFO    [3f9a1c0b7e21] services.voiceover: ElevenLabs answered in 3.6s with 52.4 KB of audio
+2026-11-21 10:06:01 WARNING [3f9a1c0b7e21] steps: video: failed after 12.0s (RuntimeError: ffmpeg failed ...)
+```
+
+What is recorded, per job:
+
+- **Lifecycle:** created (with the options and planned steps), started (attempt number), paused for approval, approved, rejected, finished with audio only, resumed (and which step it continues from), completed, failed (with the full traceback).
+- **Every step:** when it starts, how long it took, whether it was skipped because an earlier attempt already finished it.
+- **Agents:** which agent was asked, how much input it was given, how long the answer was and how long it took. Sizes only: prompts and answers are not written to the log.
+- **Voiceover and video:** each ElevenLabs request and response (size, time, any error), each scene rendered or reused, the Pexels search, and the ffmpeg error output if it fails.
+- **Claude calls:** model, sizes and timing, and errors.
+- **After a restart:** a warning on each job that was interrupted.
+
+Notes:
+
+- **Resumes append to the same file**, so one `job.log` is the whole history of the job, across attempts.
+- **Secrets are never written.** API keys and the database password are replaced with `***`, including inside error messages and tracebacks.
+- **Level:** `LOG_LEVEL=DEBUG` adds per-scene progress and the exact ffmpeg commands.
+- **Size:** a log stops growing at `LOG_MAX_BYTES` and says so.
+- **Reading it:** `GET /jobs/{id}/logs`, the **Logs** panel on the job page (it follows a running job and opens by itself for a failed one), or download `job.log` from the job's files.
+- **Not included:** CrewAI's own colored progress panels, which it prints to the console, are not copied into `job.log`.
 
 ### `storyboard.json` shape
 ```json
@@ -465,3 +533,23 @@ while ($s.status -in "queued","running")
 - Every job spends Claude usage, and ElevenLabs credits if `voiceover` is on. With the API provider that is billed per token; with the `claude_cli` provider it counts against your Claude plan limits. Set `API_KEY` before exposing the server beyond localhost.
 - The `claude_cli` provider starts one `claude -p` process per LLM call, so it suits personal use on your own machine. A 1-minute video's draft took about 2.5 minutes in testing. For a shared or hosted service, use an Anthropic API key instead.
 - The web app (`content_creator_web`) calls this API from its server side, so the browser never sees `API_KEY`.
+
+## Your own footage (`visuals: own`)
+
+Set `visuals.footage_folder` (in `pipeline.yaml` or on the Settings page) to a folder on the machine running the backend, then create jobs with `visuals: "own"` or make `own` the default. Clips are matched to scenes **by number only**: `scene_01.mp4`, `scene_2.mov`, `03.mp4` and `4.png` belong to scenes 1 to 4. Video (`mp4`, `mov`, `mkv`, `webm`, `m4v`) and pictures (`png`, `jpg`, `jpeg`, `webp`) both work; other files are ignored. Each clip is copied into the job's `visuals/` folder, so the job keeps working if the original moves, and files are copied again on a resume in case you replaced them.
+
+There is no separate step and nothing is paid for: the clips go straight to the video step, which trims or loops each one to its narration, dims it slightly for caption legibility (`video.footage_brightness`), adds captions and replaces the clip's own sound with the narration. A scene with no matching file uses `visuals.fallback` (`stock`, `plain`, or `fail` to stop the job), and `max_ai_scenes` does not apply. The scene gallery on the job page shows which file each scene used.
+
+## Settings
+
+Visuals settings that can be changed without editing `pipeline.yaml`. Saved values are kept in the database and win over the file.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/settings/pipeline` | The settings and where they come from |
+| PUT | `/settings/pipeline/visuals` | Save overrides |
+| DELETE | `/settings/pipeline/visuals` | Remove all saved overrides |
+
+`GET` returns `visuals` (what jobs will use), `file` (what `pipeline.yaml` says), `overrides` (what is saved), `keys` (`fal`, `replicate`, `stock`: whether the API key is set; the key itself is never returned), `key_names`, `config_file`, `footage` (the footage folder, a `problem` message if it is unusable, and the scene numbers it has clips for), and `error` (a message if the file or saved values are invalid, otherwise `null`).
+
+`PUT` takes any of the `visuals` settings (see the table above), for example `{"provider": "replicate", "default": "ai_image", "fal": {"image_model": "fal-ai/flux/dev"}}`. The keys sent replace what was saved before; keys left out fall back to the file. The values are validated against the file first, and a bad value returns `422` with a message naming the setting; nothing is saved then. Both `PUT` and `DELETE` return the same body as `GET`. Only `visuals` can be changed this way, and API keys always stay in `.env`.

@@ -57,3 +57,11 @@ job_artifacts = Table(
     Column("content", UnicodeText, nullable=False),
     Column("updated_at", DateTime, nullable=False),
 )
+
+app_settings = Table(
+    "app_settings",
+    metadata,
+    Column("key", String(64), primary_key=True),
+    Column("value", UnicodeText, nullable=False),
+    Column("updated_at", DateTime, nullable=False),
+)

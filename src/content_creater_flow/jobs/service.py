@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from content_creater_flow import logs
+from content_creater_flow.config.pipeline import SettingsError, load_settings
 from content_creater_flow.flows import ContentFlow
 from content_creater_flow.jobs.models import JobRequest
 from content_creater_flow.persistence import repository
@@ -106,24 +107,37 @@ def get_job(job_id: str) -> dict:
     return job
 
 
+def _resolve_visuals(requested: str) -> str:
+    """"default" means whatever pipeline.yaml says; the job then keeps that choice for good."""
+    if requested != "default":
+        return requested
+    try:
+        return load_settings().visuals.default
+    except SettingsError as exc:  # the job will fail clearly when it needs the settings
+        log.warning("Using stock footage as the default: %s", exc)
+        return "stock"
+
+
 def create_job(request: JobRequest, start: bool = True) -> dict:
     job_id = uuid.uuid4().hex[:12]
+    request = request.model_copy(update={"visuals": _resolve_visuals(request.visuals)})
     steps = labelled_steps(
         plan_steps(
             request.voiceover,
             request.make_video,
             request.require_approval,
             request.require_video_approval,
+            request.visuals,
         )
     )
     repository.create_job(job_id, request.model_dump(), steps)
     job_dir(job_id).mkdir(parents=True, exist_ok=True)
     _jlog(job_id).info(
         "Job created: topic=%r audience=%r length=%s min, voiceover=%s video=%s, draft approval=%s, "
-        "audio approval=%s, notes=%d chars; steps: %s",
+        "audio approval=%s, visuals=%s, notes=%d chars; steps: %s",
         request.topic, request.audience, request.duration_minutes, request.voiceover,
         request.make_video, request.require_approval, request.require_video_approval,
-        len(request.notes), " > ".join(key for key, _ in steps),
+        request.visuals, len(request.notes), " > ".join(key for key, _ in steps),
     )
     if start:
         EXECUTOR.submit(run_job, job_id)

@@ -2,7 +2,12 @@
 
 Read from config/pipeline.yaml on every job, so edits apply to the next run with no restart.
 Set PIPELINE_CONFIG to use a file somewhere else. A missing file means all defaults.
+
+Values saved from the dashboard's Settings page are kept in the database and laid over the file,
+so the file stays untouched. Only the `visuals` section can be overridden this way.
 """
+
+import logging
 
 import os
 import re
@@ -12,6 +17,10 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+log = logging.getLogger(__name__)
+
+OVERRIDES_KEY = "pipeline_overrides"
+OVERRIDABLE = ("visuals",)  # the sections the dashboard may change
 DEFAULT_FILE = Path(__file__).with_name("pipeline.yaml")
 _HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -31,6 +40,7 @@ def _check_color(value: str) -> str:
 
 
 class VoiceoverSettings(_Section):
+    provider: Literal["elevenlabs"] = "elevenlabs"
     voice_id: str | None = None
     model: str | None = None
     stability: float | None = Field(0.5, ge=0, le=1)
@@ -89,8 +99,45 @@ class VideoSettings(_Section):
         return value
 
 
+VisualsMode = Literal["plain", "stock", "own", "ai_image", "ai_video"]
+
+
+class FalSettings(_Section):
+    """fal.ai. The `*_input` dicts are sent to the model as-is next to the prompt, because
+    parameter names differ from model to model; check the model's API page on fal.ai."""
+
+    image_model: str = "fal-ai/flux/schnell"
+    image_input: dict = Field(default_factory=lambda: {"image_size": "landscape_16_9"})
+    video_model: str = "fal-ai/minimax/video-01"
+    video_input: dict = Field(default_factory=dict)
+
+
+class ReplicateSettings(_Section):
+    """Replicate. Same idea: the `*_input` dicts follow the model's own input schema."""
+
+    image_model: str = "black-forest-labs/flux-schnell"
+    image_input: dict = Field(default_factory=lambda: {"aspect_ratio": "16:9"})
+    video_model: str = "minimax/video-01"
+    video_input: dict = Field(default_factory=dict)
+
+
+class VisualsSettings(_Section):
+    default: VisualsMode = "stock"
+    footage_folder: str | None = None  # your own clips, named by scene number
+    provider: Literal["fal", "replicate"] = "fal"
+    style: str | None = Field(None, max_length=300)
+    fallback: Literal["stock", "plain", "fail"] = "stock"
+    max_ai_scenes: int = Field(15, ge=1, le=100)
+    image_motion: Literal["none", "ken_burns"] = "ken_burns"
+    timeout_seconds: int = Field(600, ge=30, le=3600)
+    concurrency: int = Field(3, ge=1, le=8)
+    fal: FalSettings = Field(default_factory=FalSettings)
+    replicate: ReplicateSettings = Field(default_factory=ReplicateSettings)
+
+
 class PipelineSettings(_Section):
     voiceover: VoiceoverSettings = Field(default_factory=VoiceoverSettings)
+    visuals: VisualsSettings = Field(default_factory=VisualsSettings)
     video: VideoSettings = Field(default_factory=VideoSettings)
 
 
@@ -106,7 +153,20 @@ def _describe(path: Path, error: ValidationError) -> str:
     return f"{path.name}: " + "; ".join(problems)
 
 
-def load_settings() -> PipelineSettings:
+def merge(base: dict, over: dict) -> dict:
+    """`over` laid on `base`. Sections merge key by key; a model's `*_input` dict is replaced whole,
+    because its parameter names belong to that one model."""
+    merged = dict(base)
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict) and not key.endswith("_input"):
+            merged[key] = merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def read_file() -> dict:
+    """pipeline.yaml as plain data (empty if missing)."""
     path = settings_path()
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -116,7 +176,35 @@ def load_settings() -> PipelineSettings:
         raise SettingsError(f"{path.name} is not valid YAML: {exc}") from exc
     if not isinstance(raw, dict):
         raise SettingsError(f"{path.name} must contain settings as key: value pairs")
+    return raw
+
+
+def saved_overrides() -> dict:
+    """What was saved from the dashboard. An unreachable database means no overrides."""
+    try:
+        from content_creater_flow.persistence import repository
+
+        data = repository.get_setting(OVERRIDES_KEY)
+    except Exception as exc:  # noqa: BLE001 - settings must still load without a database
+        log.warning("Could not read the saved settings (%s: %s); using the file only", type(exc).__name__, exc)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def load_settings() -> PipelineSettings:
+    raw = merge(read_file(), saved_overrides())
     try:
         return PipelineSettings.model_validate(raw)
     except ValidationError as exc:
-        raise SettingsError(_describe(path, exc)) from exc
+        raise SettingsError(_describe(settings_path(), exc)) from exc
+
+
+def validate_overrides(overrides: dict) -> PipelineSettings:
+    """The settings these overrides would give on top of the file; raises SettingsError if invalid."""
+    unknown = set(overrides) - set(OVERRIDABLE)
+    if unknown:
+        raise SettingsError(f"Only {', '.join(OVERRIDABLE)} can be changed here, not {', '.join(sorted(unknown))}")
+    try:
+        return PipelineSettings.model_validate(merge(read_file(), overrides))
+    except ValidationError as exc:
+        raise SettingsError(_describe(settings_path(), exc)) from exc

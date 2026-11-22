@@ -20,7 +20,7 @@ from content_creater_flow.config.pipeline import (
 from content_creater_flow.crews.content_crew.content_crew import STEP_TASKS
 from content_creater_flow.llm.factory import llm_info
 from content_creater_flow.services.progress import STEP_LABELS, plan_steps
-from content_creater_flow.services.voiceover import resolve_model, resolve_voice_id
+from content_creater_flow.media.audio.elevenlabs import resolve_model, resolve_voice_id
 
 CONFIG_DIR = Path(__file__).parent / "config"
 
@@ -100,6 +100,25 @@ def _voiceover_settings(settings: PipelineSettings) -> dict[str, str]:
     return shown
 
 
+def _visuals_settings(settings: PipelineSettings) -> dict[str, str]:
+    cfg = settings.visuals
+    service = cfg.fal if cfg.provider == "fal" else cfg.replicate
+    key = "FAL_KEY" if cfg.provider == "fal" else "REPLICATE_API_TOKEN"
+    return {
+        "Default for jobs": cfg.default,
+        "My footage folder": cfg.footage_folder or "not set",
+        "AI service": cfg.provider,
+        "Image model": service.image_model,
+        "Video model": service.video_model,
+        "Style": cfg.style or "none",
+        "If a scene fails": cfg.fallback,
+        "AI scene limit": str(cfg.max_ai_scenes),
+        "Image motion": cfg.image_motion,
+        "Scenes at a time": str(cfg.concurrency),
+        "API key": f"{key} set" if os.getenv(key) else f"{key} missing (scenes use the fallback)",
+    }
+
+
 def _video_settings(settings: PipelineSettings) -> dict[str, str]:
     cfg = settings.video
     cap = cfg.caption
@@ -138,7 +157,7 @@ def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
         }
     ]
 
-    for key in plan_steps(True, True, True, True):
+    for key in plan_steps(True, True, True, True, "ai_image"):
         node = {"key": key, "label": STEP_LABELS[key], "optional": False}
         if key in task_for:
             task = task_for[key]
@@ -170,6 +189,20 @@ def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
                 tool="ElevenLabs",
                 summary="Each scene's narration is turned into an MP3, then joined into one narration track.",
                 settings=_voiceover_settings(settings),
+            )
+        elif key == "visuals":
+            node.update(
+                kind="service",
+                optional=True,
+                tool="fal.ai or Replicate",
+                summary=(
+                    "Only when the job's visuals are AI-made. Each scene gets a picture (slowly zoomed) "
+                    "or a short video clip, generated from the scene director's visual prompt. A scene "
+                    "that fails falls back to stock footage or a plain background, and the number of "
+                    "paid generations per job is capped. Stock footage is fetched while the video "
+                    "renders and needs no step of its own."
+                ),
+                settings=_visuals_settings(settings),
             )
         elif key == "video":
             node.update(

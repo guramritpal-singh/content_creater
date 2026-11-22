@@ -1,1 +1,1 @@
-"""Non-AI building blocks: progress tracking, voiceover, video assembly and production."""
+"""Shared building blocks: step progress. (Voiceover, visuals and video live in media/.)"""

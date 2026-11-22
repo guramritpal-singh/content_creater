@@ -10,6 +10,7 @@ STEP_LABELS = {
     "review": "Waiting for your approval",
     "voiceover": "Recording the voiceover",
     "audio_review": "Waiting for your approval to render the video",
+    "visuals": "Generating the visuals",
     "video": "Rendering the video",
 }
 
@@ -22,6 +23,7 @@ def plan_steps(
     make_video: bool,
     require_approval: bool,
     require_video_approval: bool = False,
+    visuals: str = "stock",
 ) -> list[str]:
     steps = ["research", "script", "storyboard", "packaging"]
     if require_approval and (voiceover or make_video):
@@ -32,6 +34,11 @@ def plan_steps(
     # It only makes sense when there is audio to hear and a video still to come.
     if require_video_approval and voiceover and make_video:
         steps.append("audio_review")
+    # AI visuals cost money and take time, so they are their own step (after the audio review,
+    # which is the last chance to stop). Stock footage and plain backgrounds happen while the
+    # video renders and need no step of their own.
+    if make_video and visuals in ("ai_image", "ai_video"):
+        steps.append("visuals")
     if make_video:
         steps.append("video")
     return steps

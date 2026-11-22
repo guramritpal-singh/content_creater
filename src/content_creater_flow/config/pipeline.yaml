@@ -9,6 +9,8 @@
 # The values below are the defaults, so the file does nothing until you change something.
 
 voiceover:
+  provider: elevenlabs      # The only voice service for now.
+
   # null falls back to ELEVENLABS_VOICE_ID / ELEVENLABS_MODEL in .env, then to a built-in default.
   # A value written here wins over .env.
   voice_id: null
@@ -20,6 +22,49 @@ voiceover:
   style: null               # 0 to 1. Exaggerates the speaking style (not all models support it).
   speed: null               # 0.7 to 1.2. 1.0 = normal speed.
   use_speaker_boost: null   # true / false
+
+# Where each scene's picture or clip comes from. A job can choose its own (the "Visuals" option);
+# this section sets the default and how the AI services are used.
+visuals:
+  # What a job uses when it does not choose:
+  #   plain      a plain colored background
+  #   stock      stock footage from Pexels (needs PEXELS_API_KEY)
+  #   own        your own clips from footage_folder, matched to scenes by number
+  #   ai_image   an AI-generated picture per scene, slowly zoomed (Ken Burns)
+  #   ai_video   an AI-generated video clip per scene (slower and costs more)
+  default: stock
+
+  footage_folder: null      # For the "own" mode: a folder on this machine holding one clip or picture
+                            # per scene, named by scene number: scene_01.mp4, scene_2.mov, 3.png ...
+                            # A scene with no matching file uses the fallback below.
+
+  provider: fal             # fal or replicate: the service that generates AI visuals.
+                            # Keys go in .env: FAL_KEY or REPLICATE_API_TOKEN.
+
+  style: null               # Added to every scene's prompt so the video looks consistent, e.g.
+                            # "flat vector illustration, bright colors, no text".
+  fallback: stock           # If one scene fails to generate: stock, plain, or fail (stop the job).
+  max_ai_scenes: 15         # Safety cap on paid generations per job; scenes past it use the fallback.
+  image_motion: ken_burns   # none or ken_burns (a slow zoom on AI pictures so they are not static).
+  timeout_seconds: 600      # Longest to wait for one generation.
+  concurrency: 3            # Scenes generated at the same time (1 to 8). Higher is faster, but
+                            # services may rate-limit you.
+
+  # Model names and their extra parameters. The *_input values are sent to the model as they are
+  # (next to the prompt), because every model has its own parameter names. These are starting
+  # points: check the model's API page on fal.ai or replicate.com, and change them freely.
+  fal:
+    image_model: fal-ai/flux/schnell
+    image_input:
+      image_size: landscape_16_9
+    video_model: fal-ai/minimax/video-01
+    video_input: {}
+  replicate:
+    image_model: black-forest-labs/flux-schnell
+    image_input:
+      aspect_ratio: "16:9"
+    video_model: minimax/video-01
+    video_input: {}
 
 video:
   width: 1920               # Even numbers only.

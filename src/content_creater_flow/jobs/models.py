@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -13,3 +15,6 @@ class JobRequest(BaseModel):
     # Pause after the voiceover and before the video, so you can listen first and either
     # render the video or finish with just the audio. Needs voiceover and make_video.
     require_video_approval: bool = False
+    # Where each scene's picture comes from. "default" uses pipeline.yaml's visuals.default and is
+    # replaced by the actual choice when the job is created.
+    visuals: Literal["default", "plain", "stock", "own", "ai_image", "ai_video"] = "default"

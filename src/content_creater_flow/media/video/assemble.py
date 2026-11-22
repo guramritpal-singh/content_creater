@@ -1,5 +1,5 @@
 import logging
-import os
+import math
 import subprocess
 import time
 import textwrap
@@ -7,11 +7,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 import imageio_ffmpeg
-import requests
 from mutagen.mp3 import MP3
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from content_creater_flow.config.pipeline import VideoSettings, load_settings
+from content_creater_flow.media.visuals.types import Visual
 from content_creater_flow.models import Scene, Storyboard
 
 log = logging.getLogger(__name__)
@@ -63,48 +63,6 @@ def render_overlay(text: str, path: Path, cfg: VideoSettings) -> Path:
     return path
 
 
-def fetch_stock_clip(keywords: list[str], dest: Path, cfg: VideoSettings) -> Path | None:
-    """Download a landscape HD clip from Pexels. Returns None if unavailable or switched off."""
-    api_key = os.getenv("PEXELS_API_KEY")
-    if not cfg.stock_footage or not api_key or not keywords:
-        log.debug("No stock footage for this scene (switched off, no key, or no keywords)")
-        return None
-    if dest.exists():
-        log.info("Pexels: reusing the clip already downloaded for %r", " ".join(keywords[:3]))
-        return dest
-    log.info("Pexels: searching for %r", " ".join(keywords[:3]))
-    try:
-        response = requests.get(
-            "https://api.pexels.com/videos/search",
-            headers={"Authorization": api_key},
-            params={
-                "query": " ".join(keywords[:3]),
-                "orientation": "landscape",
-                "per_page": 5,
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        for video in response.json().get("videos", []):
-            files = [
-                f
-                for f in video.get("video_files", [])
-                if f.get("file_type") == "video/mp4" and 1280 <= (f.get("width") or 0) <= 1920
-            ]
-            if not files:
-                continue
-            data = requests.get(files[0]["link"], timeout=120)
-            data.raise_for_status()
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(data.content)
-            log.info("Pexels: downloaded a %.1f MB clip", len(data.content) / 1_000_000)
-            return dest
-        log.info("Pexels: no suitable clip found; using a plain background")
-    except requests.RequestException as exc:
-        log.warning("Pexels lookup failed (%s); using a plain background", exc)
-    return None
-
-
 def _run(cmd: list[str]) -> None:
     log.debug("ffmpeg: %s", " ".join(cmd))
     result = subprocess.run(cmd, capture_output=True, text=True)
@@ -113,11 +71,33 @@ def _run(cmd: list[str]) -> None:
         raise RuntimeError(f"ffmpeg failed:\n{result.stderr[-1500:]}")
 
 
+def _slow_zoom(cfg: VideoSettings, frames: int, zoom_in: bool) -> str:
+    """A slow zoom (Ken Burns) on a still picture, so AI images are not frozen on screen.
+
+    Works on a double-size copy of the picture so the movement stays smooth, and alternates
+    between zooming in and out from scene to scene.
+    """
+    w2, h2 = cfg.width * 2, cfg.height * 2
+    zoom = "min(zoom+0.0007,1.2)" if zoom_in else "if(eq(on,0),1.2,max(zoom-0.0007,1.0))"
+    return (
+        f"scale={w2}:{h2}:force_original_aspect_ratio=increase,crop={w2}:{h2},"
+        f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+        f":d={frames}:s={cfg.width}x{cfg.height}:fps={cfg.fps}"
+    )
+
+
 def render_scene(
-    scene: Scene, audio: Path | None, work_dir: Path, out_path: Path, cfg: VideoSettings
+    scene: Scene,
+    audio: Path | None,
+    work_dir: Path,
+    out_path: Path,
+    cfg: VideoSettings,
+    visual: Visual | None = None,
+    image_motion: str = "ken_burns",
+    zoom_in: bool = True,
 ) -> Path:
+    """One scene as an MP4: its picture or clip, the caption and the narration."""
     overlay = render_overlay(scene.on_screen_text, work_dir / f"overlay_{scene.number:02d}.png", cfg)
-    clip = fetch_stock_clip(scene.footage_keywords, work_dir / f"clip_{scene.number:02d}.mp4", cfg)
 
     has_audio = audio is not None and audio.exists()
     duration = (
@@ -128,9 +108,16 @@ def render_scene(
 
     size = f"{cfg.width}x{cfg.height}"
     background = "0x" + cfg.background_color.removeprefix("#")
+    kind = visual.kind if visual and visual.path else None
+    moving_still = kind == "image" and image_motion == "ken_burns"
+
     cmd = [FFMPEG, "-y"]
-    if clip:
-        cmd += ["-stream_loop", "-1", "-i", str(clip)]
+    if kind == "video":
+        cmd += ["-stream_loop", "-1", "-i", str(visual.path)]
+    elif moving_still:
+        cmd += ["-i", str(visual.path)]  # one frame in; the zoom makes the rest
+    elif kind == "image":
+        cmd += ["-loop", "1", "-framerate", str(cfg.fps), "-i", str(visual.path)]
     else:
         cmd += ["-f", "lavfi", "-i", f"color=c={background}:s={size}:r={cfg.fps}"]
     cmd += ["-loop", "1", "-framerate", str(cfg.fps), "-i", str(overlay)]
@@ -139,12 +126,16 @@ def render_scene(
     else:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
 
-    brighten = f",eq=brightness={cfg.footage_brightness}" if clip and cfg.footage_brightness else ""
-    video_filter = (
-        f"[0:v]scale={cfg.width}:{cfg.height}:force_original_aspect_ratio=increase,"
-        f"crop={cfg.width}:{cfg.height},setsar=1,fps={cfg.fps}{brighten}[bg];"
-        "[bg][1:v]overlay=0:0:format=auto[v]"
-    )
+    if moving_still:
+        frames = math.ceil(duration * cfg.fps) + 2
+        picture = f"{_slow_zoom(cfg, frames, zoom_in)},setsar=1"
+    else:
+        brighten = f",eq=brightness={cfg.footage_brightness}" if kind == "video" and cfg.footage_brightness else ""
+        picture = (
+            f"scale={cfg.width}:{cfg.height}:force_original_aspect_ratio=increase,"
+            f"crop={cfg.width}:{cfg.height},setsar=1,fps={cfg.fps}{brighten}"
+        )
+    video_filter = f"[0:v]{picture}[bg];[bg][1:v]overlay=0:0:format=auto[v]"
     cmd += [
         "-filter_complex", video_filter,
         "-map", "[v]", "-map", "2:a",
@@ -164,8 +155,13 @@ def assemble_video(
     out_dir: Path,
     on_scene: Callable[[int, int], None] | None = None,
     settings: VideoSettings | None = None,
+    visuals: dict[int, Visual] | None = None,
+    image_motion: str = "ken_burns",
 ) -> Path:
-    """Render every scene, then join them into out_dir/final.mp4."""
+    """Render every scene, then join them into out_dir/final.mp4.
+
+    `visuals` maps scene number to its picture or clip; a scene without one gets a plain background.
+    """
     cfg = settings or load_settings().video
     work_dir = out_dir / "work"
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -181,7 +177,11 @@ def assemble_video(
             # Render to a temp name and rename, so a crash never leaves a clip that looks finished.
             partial = scene_out.with_name(f"scene_{scene.number:02d}.part.mp4")
             started = time.monotonic()
-            render_scene(scene, audio if audio.exists() else None, work_dir, partial, cfg)
+            render_scene(
+                scene, audio if audio.exists() else None, work_dir, partial, cfg,
+                visual=(visuals or {}).get(scene.number), image_motion=image_motion,
+                zoom_in=index % 2 == 1,
+            )
             partial.replace(scene_out)
             log.info("Scene %s of %s rendered in %.1fs (%s)", index, total, time.monotonic() - started, "with narration" if audio.exists() else "silent")
         scene_files.append(scene_out)

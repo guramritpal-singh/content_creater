@@ -16,7 +16,7 @@ from crewai.flow import Flow, listen, start
 from content_creater_flow.crews.content_crew.content_crew import ContentCrew
 from content_creater_flow.models import Storyboard
 from content_creater_flow.persistence import repository
-from content_creater_flow.services.production import produce
+from content_creater_flow.media.studio import produce
 from content_creater_flow.services.progress import Progress
 
 log = logging.getLogger(__name__)
@@ -40,6 +40,7 @@ class ContentState(BaseModel):
     voiceover: bool = True
     make_video: bool = True
     require_approval: bool = False
+    visuals: str = "stock"
     research: str = ""
     script: str = ""
     storyboard: Storyboard | None = None
@@ -60,6 +61,7 @@ class ContentFlow(Flow[ContentState]):
         s.voiceover = bool(payload.get("voiceover", s.voiceover))
         s.make_video = bool(payload.get("make_video", s.make_video))
         s.output_dir = payload.get("output_dir", s.output_dir)
+        s.visuals = payload.get("visuals", s.visuals)
         s.require_approval = bool(payload.get("require_approval", False)) and (
             s.voiceover or s.make_video
         )
@@ -114,6 +116,7 @@ class ContentFlow(Flow[ContentState]):
             self.state.voiceover,
             self.state.make_video,
             progress,
+            self.state.visuals,
         )
 
     # ---- checkpoint helpers ---------------------------------------------------------

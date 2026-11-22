@@ -1,4 +1,4 @@
-"""Voiceover and video production, run after the draft (and optional approval).
+"""Audio, visuals and video production, run after the draft (and optional approval).
 
 Both steps are resumable: a step already marked done is skipped, and within a step
 scenes whose output file already exists are reused, so a retry after a failure
@@ -12,8 +12,9 @@ from pathlib import Path
 from content_creater_flow.config.pipeline import SettingsError, load_settings
 from content_creater_flow.models import Storyboard
 from content_creater_flow.services.progress import Progress
-from content_creater_flow.services.video import assemble_video
-from content_creater_flow.services.voiceover import synthesize
+from content_creater_flow.media.audio.elevenlabs import synthesize
+from content_creater_flow.media.video.assemble import assemble_video
+from content_creater_flow.media.visuals import generate_visuals, load_all
 
 
 log = logging.getLogger(__name__)
@@ -23,12 +24,48 @@ def _already_made(path: Path) -> bool:
     return path.exists() and path.stat().st_size > 0
 
 
+def _prepare_visuals(
+    folder: Path, storyboard: Storyboard, settings, mode: str, progress: Progress
+) -> dict:
+    """Each scene's picture or clip, ready for the video step.
+
+    AI visuals are their own step (planned when the job was created), so they can be seen as
+    progress, resumed scene by scene and paid for once. Stock footage is quick, so it is
+    fetched here as part of rendering; a plain background needs nothing.
+    """
+    ai = mode in ("ai_image", "ai_video")
+    total = len(storyboard.scenes)
+
+    def show(step: str):
+        def report(done: int, count: int, visual) -> None:
+            tag = visual.provider + (" fallback" if visual.note and visual.provider != settings.visuals.provider else "")
+            progress.start(step, f"Scene {done} of {count} ({tag})")
+
+        return report
+
+    if ai and progress.status("visuals") not in (None, "done", "skipped"):
+        log.info("Generating the visuals: mode %s, provider %s", mode, settings.visuals.provider)
+        progress.start("visuals", f"Scene 0 of {total}")
+        made = generate_visuals(storyboard, folder, settings, mode, on_scene=show("visuals"))
+        fell_back = sum(1 for v in made.values() if v.note)
+        progress.done("visuals", f"{fell_back} of {total} scenes used a fallback" if fell_back else None)
+        return made
+    if ai and progress.status("visuals") == "done":
+        return load_all(folder)
+    if mode == "plain":
+        return {}
+    # Stock footage, or AI visuals on a job that has no separate step: done inline.
+    progress.start("video", "Preparing the visuals")
+    return generate_visuals(storyboard, folder, settings, mode, on_scene=show("video"))
+
+
 def produce(
     out_dir: Path,
     storyboard: Storyboard,
     voiceover: bool,
     make_video: bool,
     progress: Progress,
+    visuals_mode: str = "stock",
 ) -> None:
     audio_dir = out_dir / "audio"
     scenes = storyboard.scenes
@@ -84,6 +121,8 @@ def produce(
                 progress.start("audio_review")  # the job runner sees a waiting gate and pauses
                 return
 
+        visuals = _prepare_visuals(out_dir / "visuals", storyboard, settings, visuals_mode, progress)
+
         log.info("Rendering the video: %d scenes", len(scenes))
         progress.start("video", f"Scene 0 of {len(scenes)}")
         assemble_video(
@@ -92,6 +131,8 @@ def produce(
             out_dir / "video",
             on_scene=lambda i, total: progress.start("video", f"Scene {i} of {total}"),
             settings=settings.video,
+            visuals=visuals,
+            image_motion=settings.visuals.image_motion,
         )
         log.info("Video finished")
         progress.done("video")

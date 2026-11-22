@@ -57,6 +57,10 @@ scene_task:
     - on-screen text (max 8 words, or empty)
     - visual direction
     - 2-4 stock footage search keywords
+    - a visual prompt: one vivid, self-contained description of the picture for an AI image
+      or video generator (subject, setting, lighting, camera angle, mood). It must not
+      depend on other scenes, must not ask for any text or captions inside the picture, and
+      should keep one consistent visual style across all scenes
     - estimated duration in seconds
 
     Cover the whole script, in order, with no narration left out.

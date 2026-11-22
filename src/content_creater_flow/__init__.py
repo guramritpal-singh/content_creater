@@ -6,7 +6,8 @@ Package layout:
     flows/     the CrewAI Flow that orchestrates a run
     crews/     CrewAI agents and tasks (YAML config)
     llm/       LLM selection: Anthropic API or the local Claude Code CLI
-    services/  progress tracking, voiceover, video assembly and production
+    media/     production: audio (ElevenLabs), visuals (stock, fal.ai, Replicate), video (ffmpeg)
+    services/  step progress tracking
     models/    shared data models (Scene, Storyboard)
     tools/     CrewAI tools that agents can call
 """

@@ -14,7 +14,12 @@ from content_creater_flow.config.pipeline import (
 from content_creater_flow.crews.content_crew.describe import describe
 from content_creater_flow.jobs import JobRequest, service
 from content_creater_flow.models import Scene, Storyboard
-from content_creater_flow.services import production, video, voiceover
+from content_creater_flow.media import studio as production
+from content_creater_flow.media.audio import elevenlabs as voiceover
+from content_creater_flow.media.video import assemble as video
+from content_creater_flow.media.visuals import http
+from content_creater_flow.media.visuals.stock import StockProvider
+from content_creater_flow.media.visuals.types import ProviderUnavailable, Visual
 from content_creater_flow.services.progress import Progress
 
 
@@ -204,10 +209,9 @@ def _scene_command(config, monkeypatch, tmp_path, yaml_text: str, with_clip: boo
     cfg = load_settings().video
     captured = {}
     monkeypatch.setattr(video, "_run", lambda cmd: captured.setdefault("cmd", cmd))
-    clip = tmp_path / "clip.mp4"
-    monkeypatch.setattr(video, "fetch_stock_clip", lambda *a, **k: clip if with_clip else None)
+    visual = Visual(1, "video", tmp_path / "clip.mp4", "stock") if with_clip else None
     scene = Scene(number=1, narration="n", on_screen_text="Hi", visual_direction="v", duration_seconds=3)
-    video.render_scene(scene, None, tmp_path, tmp_path / "out.mp4", cfg)
+    video.render_scene(scene, None, tmp_path, tmp_path / "out.mp4", cfg, visual=visual)
     return captured["cmd"]
 
 
@@ -225,7 +229,7 @@ def test_ffmpeg_command_uses_the_configured_size_fps_and_quality(config, monkeyp
     assert "eq=brightness" not in joined  # plain background is never darkened
 
 
-def test_footage_brightness_only_applies_to_stock_footage(config, monkeypatch, tmp_path):
+def test_footage_brightness_only_applies_to_video_clips(config, monkeypatch, tmp_path):
     cmd = _scene_command(config, monkeypatch, tmp_path, "video:\n  footage_brightness: -0.3\n", with_clip=True)
     assert "eq=brightness=-0.3" in " ".join(cmd)
     cmd = _scene_command(config, monkeypatch, tmp_path, "video:\n  footage_brightness: 0\n", with_clip=True)
@@ -235,8 +239,12 @@ def test_footage_brightness_only_applies_to_stock_footage(config, monkeypatch, t
 def test_stock_footage_can_be_switched_off_even_with_a_key(config, monkeypatch, tmp_path):
     config("video:\n  stock_footage: false\n")
     monkeypatch.setenv("PEXELS_API_KEY", "key")
-    monkeypatch.setattr(video.requests, "get", lambda *a, **k: pytest.fail("Pexels must not be called"))
-    assert video.fetch_stock_clip(["robot"], tmp_path / "c.mp4", load_settings().video) is None
+    monkeypatch.setattr(http.requests, "request", lambda *a, **k: pytest.fail("Pexels must not be called"))
+    provider = StockProvider(load_settings())
+    assert "switched off" in provider.unavailable_reason()
+    scene = Scene(number=1, narration="n", visual_direction="v", duration_seconds=3, footage_keywords=["robot"])
+    with pytest.raises(ProviderUnavailable):
+        provider.generate(scene, tmp_path)
 
 
 def test_a_real_render_comes_out_at_the_configured_size(config, tmp_path):

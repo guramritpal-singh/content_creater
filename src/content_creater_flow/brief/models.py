@@ -14,6 +14,7 @@ class Brief(BaseModel):
     make_video: bool = True
     require_approval: bool = True
     require_video_approval: bool = True
+    visuals: Literal["default", "plain", "stock", "own", "ai_image", "ai_video"] = "default"
 
     @field_validator("duration_minutes", mode="before")
     @classmethod

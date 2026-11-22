@@ -12,6 +12,7 @@ from content_creater_flow.api.routes import (
     pipeline_router,
 )
 from content_creater_flow.api.security import require_api_key
+from content_creater_flow.api.settings import settings_router
 from content_creater_flow.jobs import service
 from content_creater_flow.persistence import engine
 
@@ -37,6 +38,7 @@ def create_app() -> FastAPI:
     app.include_router(jobs_router, dependencies=[Depends(require_api_key)])
     app.include_router(brief_router, dependencies=[Depends(require_api_key)])
     app.include_router(pipeline_router, dependencies=[Depends(require_api_key)])
+    app.include_router(settings_router, dependencies=[Depends(require_api_key)])
 
     @app.exception_handler(service.JobNotFound)
     async def _not_found(_: Request, __: service.JobNotFound) -> JSONResponse:

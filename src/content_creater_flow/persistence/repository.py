@@ -6,10 +6,10 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 
 from content_creater_flow.persistence.engine import get_engine
-from content_creater_flow.persistence.schema import job_artifacts, job_steps, jobs
+from content_creater_flow.persistence.schema import app_settings, job_artifacts, job_steps, jobs
 
 
 steps_log = logging.getLogger("content_creater_flow.steps")
@@ -259,3 +259,30 @@ def get_artifact(job_id: str, name: str) -> str | None:
                 job_artifacts.c.job_id == job_id, job_artifacts.c.name == name
             )
         ).scalar()
+
+
+# ---- app settings (small JSON values kept apart from the config files) ------------------------
+
+
+def get_setting(key: str) -> Any | None:
+    with get_engine().connect() as conn:
+        row = conn.execute(select(app_settings.c.value).where(app_settings.c.key == key)).first()
+    return None if row is None else json.loads(row.value)
+
+
+def set_setting(key: str, value: Any) -> None:
+    with get_engine().begin() as conn:
+        updated = conn.execute(
+            update(app_settings)
+            .where(app_settings.c.key == key)
+            .values(value=json.dumps(value), updated_at=utcnow())
+        )
+        if updated.rowcount == 0:
+            conn.execute(
+                insert(app_settings).values(key=key, value=json.dumps(value), updated_at=utcnow())
+            )
+
+
+def delete_setting(key: str) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(delete(app_settings).where(app_settings.c.key == key))

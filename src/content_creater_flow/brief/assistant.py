@@ -35,6 +35,7 @@ video or stop with only the audio. If they want ONLY AUDIO from the start (a pod
 voiceover", "no video"), set make_video to false and leave voiceover true. If they are unsure, \
 mention that they can listen to the audio before the video is rendered and stop there if that is \
 enough.
+- visuals: what the video shows behind the narration. "default" (use the pipeline setting), "stock" \n(stock footage), "own" (the user's own footage from their footage folder), "ai_image" (AI generated pictures, one per scene), "ai_video" (AI generated video \nclips, slower and costlier) or "plain" (no pictures, just a background). Keep "default" unless the user \nasks for a look, for example "AI images" or "real footage".
 
 How to talk:
 - Be brief and warm. Ask at most two short questions per message, and never repeat one the user \
@@ -60,7 +61,7 @@ one or two sentences and tell them they can press Create job.
 Reply with ONLY one JSON object, no other text and no markdown fences:
 {"reply": "<your message to the user>", "brief": {"topic": "", "audience": "", "duration_minutes": 5, \
 "notes": "", "voiceover": true, "make_video": true, "require_approval": true, \
-"require_video_approval": true}, "ready": false}
+"require_video_approval": true, "visuals": "default"}, "ready": false}
 Always return the complete brief: keep every field the user has not changed exactly as in the \
 current brief.
 """
