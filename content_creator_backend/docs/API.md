@@ -22,7 +22,7 @@ Set in `.env` or the environment.
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR`. `DEBUG` adds per-scene progress details and the ffmpeg commands. See [Logging](#logging) |
 | `LOG_MAX_BYTES` | `5000000` | Largest a single job's `job.log` may grow; after that it stops with a note |
 | `JOBS_DIR` | `output/jobs` | Where each job's generated files (audio, video, markdown) are stored |
-| `PIPELINE_CONFIG` | `src/content_creater_flow/config/pipeline.yaml` | Path to the voiceover and video settings file. See [Pipeline settings](#pipeline-settings-pipelineyaml) |
+| `PIPELINE_CONFIG` | `content_creator_media/src/content_creator_media/config/pipeline.yaml` | Path to the voiceover and video settings file. See [Pipeline settings](#pipeline-settings-pipelineyaml) |
 | `LLM_PROVIDER` | `auto` | `anthropic` (API key) or `claude_cli` (your logged-in Claude Code, no API key). `auto` uses the API when `ANTHROPIC_API_KEY` is set, otherwise the `claude` CLI |
 | `ANTHROPIC_API_KEY` | _(optional)_ | Claude API key. Not needed if you use the `claude_cli` provider |
 | `CLAUDE_CLI_PATH` | _(auto-detected)_ | Full path to the `claude` executable if it is not on `PATH` |
@@ -37,7 +37,7 @@ Set in `.env` or the environment.
 
 ## Pipeline settings (`pipeline.yaml`)
 
-The voiceover and video steps are plain code, not AI agents, so they are not in `agents.yaml` or `tasks.yaml` (those are only prompts for Claude). Their settings are in **`src/content_creater_flow/config/pipeline.yaml`**. The shipped values are the defaults, so the file changes nothing until you edit it. API keys are not set here; they stay in `.env`.
+The voiceover and video steps are plain code, not AI agents, so they are not in `agents.yaml` or `tasks.yaml` (those are only prompts for Claude). Their settings are in the media app, in **`content_creator_media/src/content_creator_media/config/pipeline.yaml`**. The shipped values are the defaults, so the file changes nothing until you edit it. API keys are not set here; they stay in `.env`.
 
 | Section | Settings |
 |---|---|
@@ -47,7 +47,7 @@ The voiceover and video steps are plain code, not AI agents, so they are not in 
 | `visuals` | `default` (`plain`, `stock`, `own`, `ai_image`, `ai_video`; shipped as `plain`), `stock_source` (`auto`, `pexels` or `pixabay`; `auto` uses Pexels when its key is set, otherwise Pixabay), `footage_folder`, `provider` (`fal` or `replicate`), `style` (appended to every picture prompt), `fallback` (`stock`, `plain` or `fail`), `max_ai_scenes`, `image_motion` (`ken_burns` or `none`), `timeout_seconds`, `concurrency` |
 | `visuals.fal` / `visuals.replicate` | `image_model`, `image_input`, `video_model`, `video_input`: the model to run and extra input passed to it as-is |
 
-**Media layer.** Audio, visuals and video assembly live in `media/`, behind one orchestrator (`media/studio.py`). Visuals are provider based: stock footage (Pexels), fal.ai and Replicate each take a scene and return a picture or clip, saved in `visuals/` with a `manifest.json`. AI pictures get a slow zoom so they are not frozen on screen; clips are looped to the narration. The model names and inputs in `pipeline.yaml` are starting points: check them against the provider's current model list before relying on them, especially the video models. The fal.ai and Replicate adapters follow the services' documented REST APIs and are covered by tests against a faked network, but have not been run against the live services.
+**Media layer.** Audio, visuals and video assembly live in the media app (`content_creator_media`), behind one orchestrator (`studio.py`). Visuals are provider based: stock footage (Pexels), fal.ai and Replicate each take a scene and return a picture or clip, saved in `visuals/` with a `manifest.json`. AI pictures get a slow zoom so they are not frozen on screen; clips are looped to the narration. The model names and inputs in `pipeline.yaml` are starting points: check them against the provider's current model list before relying on them, especially the video models. The fal.ai and Replicate adapters follow the services' documented REST APIs and are covered by tests against a faked network, but have not been run against the live services.
 
 How it behaves:
 

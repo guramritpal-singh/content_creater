@@ -1,26 +1,25 @@
 # Content Creator Engine
 
-The part that makes the content: CrewAI agents (research, script, storyboard, packaging) running on
-Claude, plus the media pipeline that turns the result into a voiceover, per-scene visuals, subtitles and a
-rendered video. It has no web server and no database; the [backend](../content_creator_backend) runs
-it as a service.
+The agentic part: CrewAI agents (research, script, storyboard, packaging) running on Claude. A topic goes in;
+a researched script, a storyboard (one entry per scene) and a title, description and tags come out. That is all
+it does, which keeps it lean. Turning the storyboard into a voiceover and a video is the
+[media app](../content_creator_media)'s job, and the [backend](../content_creator_backend) runs the two in order.
 
 ```
 src/content_creater_flow/
-├── flows/      the CrewAI Flow: the steps in order, with checkpoints and approval pauses
+├── flows/      the CrewAI Flow: the four steps in order, with checkpoints
 ├── crews/      the agents and tasks (config/agents.yaml and tasks.yaml)
 ├── llm/        picks the Anthropic API or the local Claude Code CLI
-├── media/      studio.py orchestrates: audio/ (ElevenLabs), visuals/ (stock, your own, fal.ai,
-│               Replicate), video/ (ffmpeg assembly and subtitles)
-├── config/     the settings schema and pipeline.yaml
-├── services/   step planning and stop requests
+├── services/   step labels and stop requests
 ├── ports.py    what the engine needs from whoever runs it: step progress and checkpoints
 ├── logs/       per-job logging
-├── models/     Scene and Storyboard
-├── testing.py  stand-ins for the paid calls, shared by both projects' tests
-└── main.py     `uv run engine`: run the pipeline on its own
-tests/          127+ tests, no database and no web stack
+├── models/     Scene and Storyboard, the agents' structured output
+├── testing.py  a stand-in for the paid agent calls, shared by the engine's and the backend's tests
+└── main.py     `uv run engine`: run the flow on its own
+tests/          the engine's own tests: no database, no web stack, no media libraries
 ```
+
+Its only dependency is CrewAI.
 
 ## Using it
 
@@ -32,9 +31,9 @@ uv run engine_plot          # an HTML diagram of the flow
 uv run pytest               # from this folder: the engine's tests
 ```
 
-`engine` runs the whole pipeline with progress and checkpoints kept in memory and the files written
-to `output/engine/<id>/`. It has nobody to approve a draft, so leave `require_approval` off. Resuming
-after a failure, approvals, the job queue and saved settings are the backend's job.
+`engine` runs the flow with progress and checkpoints kept in memory and writes `script.md`, `storyboard.json`
+and `youtube_package.md` to `output/engine/<id>/`. To make the audio and video from that storyboard:
+`uv run media output/engine/<id>/storyboard.json`.
 
 ## How a host plugs in
 
@@ -47,11 +46,10 @@ The flow reports each step and saves each step's output through two small interf
 ContentFlow(runtime=Runtime(progress=my_progress_factory, checkpoints=my_store)).kickoff(...)
 ```
 
-With no runtime the flow uses in-memory ones. The backend passes database-backed ones. Saved pipeline
-settings work the same way: `config.pipeline.set_overrides_source(fn)` registers where they come from.
+With no runtime the flow uses in-memory ones. The backend passes database-backed ones, so a failed job resumes
+from its last finished step.
 
 ## Configuration
 
-API keys are read from the environment (`ELEVENLABS_API_KEY`, `PEXELS_API_KEY`, `FAL_KEY` and so on); put
-them in a `.env` next to where you run it. With no `ANTHROPIC_API_KEY` the agents use your logged-in Claude
-Code CLI. Voiceover, video and visuals settings are in `src/content_creater_flow/config/pipeline.yaml`.
+With no `ANTHROPIC_API_KEY` the agents use your logged-in Claude Code CLI. Put keys in a `.env` next to where you
+run it. The agents and prompts are in `src/content_creater_flow/crews/content_crew/config/`.

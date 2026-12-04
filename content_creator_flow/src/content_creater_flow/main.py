@@ -1,11 +1,11 @@
-"""Run the engine on its own: no database, no server, nothing but this package.
+"""Run the engine on its own: no database, no server, no media production, nothing but this package.
 
     uv run engine '{"topic": "Why the sky is blue", "audience": "kids", "duration_minutes": 2}'
 
-Progress and checkpoints are kept in memory for the run, and the files (script, storyboard, audio,
-video) are written under output/engine/<id>/ in the current directory. An approval pause
-(`require_approval`) has nobody to ask here, so the run just stops there; leave it off. The web
-backend (content_creater_backend) is what adds the job queue, resume and approvals.
+Progress and checkpoints are kept in memory for the run, and the files (script.md, storyboard.json,
+youtube_package.md) are written under output/engine/<id>/ in the current directory. To turn the
+storyboard into a voiceover and video, run `uv run media output/engine/<id>/storyboard.json`. The web
+backend (content_creator_backend) is what adds the job queue, resume and approvals.
 """
 
 import json
