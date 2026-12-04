@@ -11,8 +11,3 @@
 It knows nothing about CrewAI, the web API or the database. Providers sit behind small interfaces,
 so a new voice or video service is one new file.
 """
-
-from dotenv import load_dotenv
-
-# Load .env once, before any module reads configuration from the environment.
-load_dotenv()

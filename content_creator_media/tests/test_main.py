@@ -1,5 +1,7 @@
 """`uv run media`: the media app run on its own from the command line."""
 
+import os
+
 import pytest
 
 from content_creator_media import main
@@ -51,3 +53,30 @@ def test_a_missing_or_broken_storyboard_is_reported_not_a_traceback(fakes, tmp_p
     broken.write_text("{not json", encoding="utf-8")
     with pytest.raises(SystemExit):
         main.run([str(broken)])
+
+
+# ---- this app reads its own .env, and only that ------------------------------------------
+
+
+def test_the_env_file_is_the_one_in_this_projects_folder():
+    assert main.ENV_FILE == main.PROJECT_DIR / ".env"
+    assert 'name = "content_creator_media"' in (main.PROJECT_DIR / "pyproject.toml").read_text(encoding="utf-8")
+
+
+def test_load_env_reads_that_file_and_a_value_already_set_wins(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("MEDIA_TEST_NEW=from-file\nMEDIA_TEST_SET=from-file\n", encoding="utf-8")
+    monkeypatch.setattr(main, "ENV_FILE", env)
+    monkeypatch.delenv("MEDIA_TEST_NEW", raising=False)
+    monkeypatch.setenv("MEDIA_TEST_SET", "already-set")
+    try:
+        assert main.load_env() is True
+        assert os.environ["MEDIA_TEST_NEW"] == "from-file"
+        assert os.environ["MEDIA_TEST_SET"] == "already-set"
+    finally:
+        os.environ.pop("MEDIA_TEST_NEW", None)
+
+
+def test_a_missing_env_file_is_fine(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "ENV_FILE", tmp_path / "no-such-file.env")
+    assert main.load_env() is False

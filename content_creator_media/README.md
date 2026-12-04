@@ -42,7 +42,7 @@ uv run pytest                                                  # from this folde
 
 Voice, visuals, video size, subtitles and quality are in `src/content_creator_media/config/pipeline.yaml`. Keys come
 from the environment (`ELEVENLABS_API_KEY`, `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `FAL_KEY`, `REPLICATE_API_TOKEN`):
-put them in a `.env` where you run it. Without an ElevenLabs key the voiceover is skipped; without a stock or AI key
+put them in this folder's own `.env` (see `.env.example`). `uv run media` reads that file and no other, and the media app never reads a `.env` when it is used as a library. Without an ElevenLabs key the voiceover is skipped; without a stock or AI key
 those scenes fall back as `visuals.fallback` says.
 
 ## How a host plugs in

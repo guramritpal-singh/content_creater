@@ -14,11 +14,21 @@ import logging
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from content_creator_media import studio
 from content_creator_media.config.pipeline import SettingsError, load_settings
 from content_creator_media.models import Storyboard
 from content_creator_media.ports import MemoryProgress
 from content_creator_media.steps import plan_steps
+
+PROJECT_DIR = Path(__file__).resolve().parents[2]  # .../content_creator_media
+ENV_FILE = PROJECT_DIR / ".env"
+
+
+def load_env() -> bool:
+    """Read this app's own .env (next to its pyproject), and no other. Values already in the environment win."""
+    return load_dotenv(ENV_FILE)
 
 
 def run(argv: list[str] | None = None) -> dict:
@@ -31,6 +41,7 @@ def run(argv: list[str] | None = None) -> dict:
     parser.add_argument("--visuals", choices=["plain", "stock", "own", "ai_image", "ai_video"],
                         help="what the video shows (default: the setting in pipeline.yaml)")
     args = parser.parse_args(argv)
+    load_env()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", stream=sys.stderr)
     try:

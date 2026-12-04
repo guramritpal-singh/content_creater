@@ -51,5 +51,6 @@ from its last finished step.
 
 ## Configuration
 
-With no `ANTHROPIC_API_KEY` the agents use your logged-in Claude Code CLI. Put keys in a `.env` next to where you
-run it. The agents and prompts are in `src/content_creater_flow/crews/content_crew/config/`.
+With no `ANTHROPIC_API_KEY` the agents use your logged-in Claude Code CLI. Put keys in this folder's own `.env` (see
+`.env.example`); `uv run engine` reads that file and no other, and the engine never reads a `.env` when it is
+used as a library. The agents and prompts are in `src/content_creater_flow/crews/content_crew/config/`.

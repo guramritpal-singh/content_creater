@@ -30,7 +30,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The dashboard finds the backend at `http://127.0.0.1:8000`; set `API_BASE_URL` (and `API_KEY`, if you protect the API) in `content_creator_web/.env.local` to change that. The backend's own settings go in `content_creator_backend/.env`, next to its `output/` folder (jobs, database, encryption key). Neither is committed.
+Open http://localhost:3000. The dashboard finds the backend at `http://127.0.0.1:8000`; set `API_BASE_URL` (and `API_KEY`, if you protect the API) in `content_creator_web/.env.local` to change that. Each Python app reads only its own `.env`, by explicit path, whatever folder you start it from: `content_creator_backend/.env` for the server (next to its `output/` folder with the jobs, database and encryption key), `content_creator_flow/.env` for `uv run engine`, and `content_creator_media/.env` for `uv run media`. Each folder has a `.env.example`. The engine and media app run inside the server's process, so the server's `.env` is the only one that matters when you use the dashboard. None of them is committed.
 
 To try the pieces alone, without a server or a database: `uv run engine '{"topic": "Why the sky is blue"}'` writes a script and storyboard, and `uv run media <that storyboard.json>` makes the audio and video.
 

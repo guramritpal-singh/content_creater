@@ -13,8 +13,3 @@ Package layout:
 No web server, no database, no media production: the backend runs this engine and then the
 content_creator_media app, which makes the voiceover, visuals and video from the storyboard.
 """
-
-from dotenv import load_dotenv
-
-# Load .env once, before any module reads configuration from the environment.
-load_dotenv()

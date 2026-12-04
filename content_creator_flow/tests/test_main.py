@@ -1,3 +1,4 @@
+import os
 """`uv run engine`: the engine run on its own from the command line."""
 
 import json
@@ -23,3 +24,30 @@ def test_without_a_payload_it_uses_a_demo_topic_and_a_folder_in_the_current_dire
     result = main.run()
     assert result["output_dir"].replace("\\", "/").startswith("output/engine/")
     assert fakes.crew_calls[0] == "research" and (tmp_path / result["output_dir"] / "script.md").exists()
+
+
+# ---- this app reads its own .env, and only that ------------------------------------------
+
+
+def test_the_env_file_is_the_one_in_this_projects_folder():
+    assert main.ENV_FILE == main.PROJECT_DIR / ".env"
+    assert 'name = "content_creater_flow"' in (main.PROJECT_DIR / "pyproject.toml").read_text(encoding="utf-8")
+
+
+def test_load_env_reads_that_file_and_a_value_already_set_wins(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("ENGINE_TEST_NEW=from-file\nENGINE_TEST_SET=from-file\n", encoding="utf-8")
+    monkeypatch.setattr(main, "ENV_FILE", env)
+    monkeypatch.delenv("ENGINE_TEST_NEW", raising=False)
+    monkeypatch.setenv("ENGINE_TEST_SET", "already-set")
+    try:
+        assert main.load_env() is True
+        assert os.environ["ENGINE_TEST_NEW"] == "from-file"
+        assert os.environ["ENGINE_TEST_SET"] == "already-set"
+    finally:
+        os.environ.pop("ENGINE_TEST_NEW", None)
+
+
+def test_a_missing_env_file_is_fine(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "ENV_FILE", tmp_path / "no-such-file.env")
+    assert main.load_env() is False

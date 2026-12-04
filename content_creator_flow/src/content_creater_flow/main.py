@@ -13,12 +13,23 @@ import sys
 import uuid
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from content_creater_flow import logs
 from content_creater_flow.flows import ContentFlow
+
+PROJECT_DIR = Path(__file__).resolve().parents[2]  # .../content_creator_flow
+ENV_FILE = PROJECT_DIR / ".env"
+
+
+def load_env() -> bool:
+    """Read this app's own .env (next to its pyproject), and no other. Values already in the environment win."""
+    return load_dotenv(ENV_FILE)
 
 
 def run() -> dict:
     """Run the pipeline once from a JSON payload (default: a short demo topic)."""
+    load_env()
     payload = json.loads(sys.argv[1]) if len(sys.argv) > 1 else {"topic": "AI Agents"}
     job_id = payload.setdefault("job_id", uuid.uuid4().hex[:12])
     out = Path(payload.get("output_dir") or Path("output") / "engine" / job_id)
@@ -40,6 +51,7 @@ def run() -> dict:
 
 def plot() -> None:
     """Write an HTML diagram of the flow (`uv run engine_plot`)."""
+    load_env()
     ContentFlow().plot()
 
 
