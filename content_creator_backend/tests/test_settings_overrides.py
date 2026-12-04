@@ -2,7 +2,7 @@
 
 import pytest
 
-from content_creater_flow.config import pipeline
+from content_creator_media.config import pipeline
 
 
 @pytest.fixture

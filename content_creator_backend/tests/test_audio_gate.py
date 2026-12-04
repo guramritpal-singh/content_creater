@@ -2,7 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 
-from content_creater_flow.services.progress import plan_steps
+from content_creater_backend.jobs.steps import plan_steps
 
 BOTH = {"topic": "Gate test", "require_approval": True, "require_video_approval": True}
 AUDIO_ONLY_GATE = {"topic": "Gate test", "require_video_approval": True}

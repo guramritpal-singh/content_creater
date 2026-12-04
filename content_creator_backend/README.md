@@ -1,8 +1,9 @@
 # Content Creator Backend
 
 The web operations layer: the REST API, the job queue, the database and publishing. It runs the
-[engine](../content_creator_flow) (`content_creater_flow`: CrewAI crews and flow, LLM access, the media
-pipeline) as a service and keeps its state.
+[engine](../content_creator_flow) (the CrewAI agents that write the script and storyboard) and the
+[media app](../content_creator_media) (voiceover, visuals and video) as a service, one after the other, and keeps
+their state.
 
 Generates YouTube content from a topic: research, script, storyboard, title/description/tags, an
 optional voiceover (ElevenLabs) and an optional rendered video (ffmpeg). Built on
@@ -31,8 +32,8 @@ SQL Server JDBC string (needs the Microsoft ODBC Driver 17/18) or any SQLAlchemy
 created automatically. With no `DATABASE_URL` a local SQLite file is used.
 
 **Configure voiceover and video:** the agents and prompts are in `crews/content_crew/config/`, and the
-settings for the two non-AI steps (voice and speaking style, video size, captions, quality) are in
-`src/content_creater_flow/config/pipeline.yaml`. Edits apply to the next job with no restart.
+settings for the non-AI steps (voice and speaking style, visuals, video size, subtitles, quality) are in the
+media app, in `content_creator_media/src/content_creator_media/config/pipeline.yaml`. Edits apply to the next job with no restart.
 
 **See the pipeline:** the dashboard's **Pipeline** page (backed by `GET /pipeline`) shows the agents, each task
 and how data flows from your brief to the finished video. It is read from the YAML config, so edit
@@ -91,20 +92,23 @@ tests/                  pytest suite (195 tests, no LLM or network calls)
 docs/API.md             API reference
 ```
 
-The engine lives in `../content_creator_flow` and knows nothing about this project. This project gives
-it a database-backed runtime (`persistence/progress.py`): step progress, saved checkpoints and saved
-pipeline settings. Dependencies point one way: `api` and `cli` call `jobs`, which runs the engine's
-flow; `publish`, `brief` and `jobs` use `persistence`. Nothing in the engine imports this package.
+The engine (`../content_creator_flow`) and the media app (`../content_creator_media`) know nothing about this
+project, or about each other. This project gives them database-backed runtimes (`persistence/progress.py`):
+step progress, saved checkpoints and saved pipeline settings. `jobs/steps.py` puts a job's steps together:
+the engine's four, the draft approval, then the media app's. The storyboard the engine writes is handed to the
+media app as JSON, and `tests/test_storyboard_contract.py` fails if the two projects' models drift apart.
+Dependencies point one way: `api` and `cli` call `jobs`, which runs the engine's flow and then the media app's
+`produce`; `publish`, `brief` and `jobs` use `persistence`. Neither project below this one imports it.
 
 ## How a job runs
 
 1. `POST /jobs` saves the job and its steps in the database, creates `output/jobs/<id>/` and queues it.
-2. The flow runs four agents: research, script, storyboard, packaging. Each step's output is saved
+2. The engine's flow runs four agents: research, script, storyboard, packaging. Each step's output is saved
    to the database as soon as it finishes.
 3. With `require_approval`, the job pauses as `awaiting_approval` until you approve or reject the draft. With
    `require_video_approval` it pauses again after the voiceover, so you can listen and then render the video
    or finish with just the audio.
-4. Voiceover, visuals and video are produced (visuals are a separate step for AI modes); `GET /jobs/{id}` shows step-by-step progress throughout.
+4. The media app produces the voiceover, visuals and video from the saved storyboard (visuals are a separate step for AI modes); `GET /jobs/{id}` shows step-by-step progress throughout.
 
 **Resume:** if a step fails (say the voiceover), `POST /jobs/{id}/resume` (or `uv run resume <id>`)
 continues from that step. Finished steps are not repeated, so no Claude or ElevenLabs credits are

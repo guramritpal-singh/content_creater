@@ -5,12 +5,12 @@ import subprocess
 import pytest
 from PIL import Image
 
-from content_creater_flow.media.video import assemble
-from content_creater_flow.media.visuals import generate as gen
-from content_creater_flow.media.visuals.types import Visual, VisualError
-from content_creater_flow.models import Scene
-from content_creater_flow.config.pipeline import VideoSettings
-from content_creater_flow.services.progress import plan_steps
+from content_creator_media.video import assemble
+from content_creator_media.visuals import generate as gen
+from content_creator_media.visuals.types import Visual, VisualError
+from content_creator_media.models import Scene
+from content_creator_media.config.pipeline import VideoSettings
+from content_creater_backend.jobs.steps import plan_steps
 
 
 class Maker:
@@ -71,7 +71,7 @@ def test_an_invalid_option_is_rejected(client):
 
 
 def test_a_visuals_failure_ends_on_a_plain_background_without_redoing_the_voice(client, wait_for, fakes, maker):
-    from content_creater_flow.config.pipeline import PipelineSettings
+    from content_creator_media.config.pipeline import PipelineSettings
 
     maker.fail = True
     job_id = client.post("/jobs", json={"topic": "Topic", "visuals": "ai_image"}).json()["id"]
@@ -83,7 +83,7 @@ def test_a_visuals_failure_ends_on_a_plain_background_without_redoing_the_voice(
 
 
 def test_no_pipeline_file_visuals_option_is_validated_in_settings():
-    from content_creater_flow.config.pipeline import PipelineSettings
+    from content_creator_media.config.pipeline import PipelineSettings
 
     with pytest.raises(Exception):
         PipelineSettings.model_validate({"visuals": {"default": "magic"}})

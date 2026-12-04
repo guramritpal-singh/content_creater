@@ -4,7 +4,7 @@ The engine's settings loader does not know about the database. It asks a registe
 source" for saved values; `install()` registers this module's database-backed one.
 """
 
-from content_creater_flow.config import pipeline
+from content_creator_media.config import pipeline
 from content_creater_backend.persistence import repository
 
 OVERRIDES_KEY = "pipeline_overrides"

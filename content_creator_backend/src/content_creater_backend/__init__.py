@@ -24,3 +24,4 @@ from content_creater_flow import logs
 load_dotenv(PROJECT_DIR / ".env")
 # This package's loggers share the engine's handlers, so job logs include both.
 logs.add_namespace(__name__)
+logs.add_namespace("content_creator_media")

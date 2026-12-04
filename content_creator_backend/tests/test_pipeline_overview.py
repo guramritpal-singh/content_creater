@@ -2,7 +2,7 @@ import pytest
 
 from content_creater_flow.crews.content_crew.content_crew import STEP_TASKS
 from content_creater_backend.overview import describe
-from content_creater_flow.services.progress import plan_steps
+from content_creater_backend.jobs.steps import plan_steps
 
 
 @pytest.fixture

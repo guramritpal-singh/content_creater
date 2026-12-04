@@ -12,14 +12,16 @@ from pathlib import Path
 
 from content_creater_backend import paths
 from content_creater_flow import logs
-from content_creater_flow.config.pipeline import SettingsError, load_settings
+from content_creator_media import studio
+from content_creator_media.config.pipeline import SettingsError, load_settings
+from content_creator_media.models import Storyboard as MediaStoryboard
 from content_creater_flow.flows import ContentFlow
 from content_creater_backend.jobs.models import JobRequest
 from content_creater_backend.persistence import repository
 from content_creater_backend.persistence.schema import jobs as jobs_table
 from content_creater_flow.services import cancel
 from content_creater_backend.persistence.progress import DbProgress as Progress, db_runtime
-from content_creater_flow.services.progress import GATES, labelled_steps, plan_steps
+from content_creater_backend.jobs.steps import GATES, labelled_steps, plan_steps
 
 JOBS_DIR = paths.jobs_dir()
 EXECUTOR = ThreadPoolExecutor(max_workers=int(os.getenv("MAX_CONCURRENT_JOBS", "1")))
@@ -252,6 +254,27 @@ def mark_interrupted_jobs() -> int:
     return repository.mark_interrupted("Server restarted before the job finished")
 
 
+def _produce_media(request: dict, job_id: str) -> None:
+    """The media app's part: voiceover, visuals and video, once the engine has written the draft and
+    (if the job asks for it) the draft was approved."""
+    voiceover, make_video = request["voiceover"], request["make_video"]
+    if not (voiceover or make_video):
+        return
+    progress = Progress(job_id)
+    if request["require_approval"] and not progress.is_done("review"):
+        log.info("Draft is ready; waiting for your approval before voiceover and video")
+        progress.start("review")  # run_job sees the waiting gate and pauses the job
+        return
+    saved = repository.get_artifact(job_id, "storyboard")
+    if saved is None:
+        log.warning("No storyboard, skipping voiceover and video")
+        return
+    studio.produce(
+        job_dir(job_id), MediaStoryboard.model_validate_json(saved), voiceover, make_video, progress,
+        request["visuals"],
+    )
+
+
 def run_job(job_id: str) -> None:
     """Run (or continue) a job's workflow. Safe to call again: finished steps are skipped."""
     job = repository.get_job(job_id)
@@ -267,6 +290,7 @@ def run_job(job_id: str) -> None:
         try:
             payload = {**job["request"], "job_id": job_id, "output_dir": str(job_dir(job_id))}
             ContentFlow(runtime=db_runtime()).kickoff({"crewai_trigger_payload": payload})
+            _produce_media(job["request"], job_id)
 
             gate = _waiting_gate(repository.get_steps(job_id))
             if gate:
