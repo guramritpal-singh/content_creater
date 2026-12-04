@@ -2,7 +2,7 @@
 
 The part that makes the content: CrewAI agents (research, script, storyboard, packaging) running on
 Claude, plus the media pipeline that turns the result into a voiceover, per-scene visuals, subtitles and a
-rendered video. It has no web server and no database; the [backend](../content_creater_backend) runs
+rendered video. It has no web server and no database; the [backend](../content_creator_backend) runs
 it as a service.
 
 ```

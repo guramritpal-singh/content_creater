@@ -7,10 +7,10 @@ This is a monorepo with three projects:
 | Folder | What it is | Stack |
 |---|---|---|
 | [`content_creator_flow/`](content_creator_flow) | The engine: the CrewAI crews and flow, LLM access and the media pipeline. No web server, no database. | Python 3.12, CrewAI, ffmpeg |
-| [`content_creater_backend/`](content_creater_backend) | The web operations layer: REST API, job queue, database, credentials, publishing. It runs the engine as a service. | FastAPI, SQLAlchemy |
+| [`content_creator_backend/`](content_creator_backend) | The web operations layer: REST API, job queue, database, credentials, publishing. It runs the engine as a service. | FastAPI, SQLAlchemy |
 | [`content_creator_web/`](content_creator_web) | The dashboard. It calls the backend from the server side, so the API key never reaches the browser. | Next.js, React, Tailwind |
 
-The backend depends on the engine; the engine knows nothing about the backend. Each folder has its own README. The API is documented in [`content_creater_backend/docs/API.md`](content_creater_backend/docs/API.md).
+The backend depends on the engine; the engine knows nothing about the backend. Each folder has its own README. The API is documented in [`content_creator_backend/docs/API.md`](content_creator_backend/docs/API.md).
 
 ## Running it locally
 
@@ -29,7 +29,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The dashboard finds the backend at `http://127.0.0.1:8000`; set `API_BASE_URL` (and `API_KEY`, if you protect the API) in `content_creator_web/.env.local` to change that. The backend's own settings go in `content_creater_backend/.env`, next to its `output/` folder (jobs, database, encryption key). Neither is committed.
+Open http://localhost:3000. The dashboard finds the backend at `http://127.0.0.1:8000`; set `API_BASE_URL` (and `API_KEY`, if you protect the API) in `content_creator_web/.env.local` to change that. The backend's own settings go in `content_creator_backend/.env`, next to its `output/` folder (jobs, database, encryption key). Neither is committed.
 
 To try the engine alone, without a server or a database: `uv run engine '{"topic": "Why the sky is blue"}'`.
 

@@ -12,7 +12,7 @@ dependencies = ["content_creater_backend"]
 package = false
 
 [tool.uv.workspace]
-members = ["content_creator_flow", "content_creater_backend"]
+members = ["content_creator_flow", "content_creator_backend"]
 
 [tool.uv.sources]
 content_creater_backend = { workspace = true }

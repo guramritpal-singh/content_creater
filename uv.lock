@@ -555,7 +555,7 @@ wheels = [
 [[package]]
 name = "content-creater-backend"
 version = "0.1.0"
-source = { editable = "content_creater_backend" }
+source = { editable = "content_creator_backend" }
 dependencies = [
     { name = "content-creater-flow" },
     { name = "cryptography" },
@@ -636,7 +636,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "content-creater-backend", editable = "content_creater_backend" }]
+requires-dist = [{ name = "content-creater-backend", editable = "content_creator_backend" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.2.0" }]
