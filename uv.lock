@@ -599,13 +599,8 @@ name = "content-creater-flow"
 version = "0.1.0"
 source = { editable = "content_creator_flow" }
 dependencies = [
-    { name = "content-creator-media" },
     { name = "crewai", extra = ["anthropic", "litellm", "tools"] },
-    { name = "imageio-ffmpeg" },
-    { name = "mutagen" },
-    { name = "pillow" },
     { name = "python-dotenv" },
-    { name = "requests" },
 ]
 
 [package.dev-dependencies]
@@ -615,13 +610,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "content-creator-media", editable = "content_creator_media" },
     { name = "crewai", extras = ["litellm", "tools", "anthropic"], specifier = "==1.15.0" },
-    { name = "imageio-ffmpeg", specifier = ">=0.8.1" },
-    { name = "mutagen", specifier = ">=1.48.1" },
-    { name = "pillow", specifier = ">=12.2.0" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
-    { name = "requests", specifier = ">=2.34.2" },
 ]
 
 [package.metadata.requires-dev]

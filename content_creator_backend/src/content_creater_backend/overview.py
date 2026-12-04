@@ -20,7 +20,7 @@ from content_creator_media.config.pipeline import (
 from content_creater_flow.crews.content_crew import CONFIG_DIR
 from content_creater_flow.crews.content_crew.content_crew import STEP_TASKS
 from content_creater_flow.llm.factory import llm_info
-from content_creater_flow.services.progress import STEP_LABELS, plan_steps
+from content_creater_backend.jobs.steps import STEP_LABELS, plan_steps
 from content_creator_media.audio.elevenlabs import resolve_model, resolve_voice_id
 
 

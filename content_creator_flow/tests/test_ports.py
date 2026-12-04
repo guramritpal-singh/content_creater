@@ -5,7 +5,7 @@ import pytest
 from content_creater_flow.flows import ContentFlow
 from content_creater_flow.ports import MemoryCheckpoints, memory_runtime
 from content_creater_flow.services import cancel
-from content_creater_flow.services.progress import plan_steps
+from content_creater_flow.services.progress import ENGINE_STEPS
 
 
 def test_planned_steps_start_pending_and_unplanned_ones_are_unknown():
@@ -42,7 +42,7 @@ def test_checkpoints_are_kept_per_job_and_key():
     assert store.get("a", "script") == "text" and store.get("b", "script") is None and store.get("a", "research") is None
 
 
-PAYLOAD = {"job_id": "solo1", "topic": "A topic", "voiceover": True, "make_video": True}
+PAYLOAD = {"job_id": "solo1", "topic": "A topic"}
 
 
 def run_alone(tmp_path, runtime=None):
@@ -55,20 +55,12 @@ def test_the_flow_runs_on_its_own_without_a_database(fakes, tmp_path):
     run_alone(tmp_path)
     assert fakes.crew_calls == ["research", "script", "storyboard", "packaging"]
     assert (tmp_path / "script.md").exists() and (tmp_path / "storyboard.json").exists()
-    assert fakes.video_calls == 1 and len(fakes.synth_calls) == 1
+    assert (tmp_path / "youtube_package.md").exists()
 
 
 def test_running_again_with_the_same_runtime_skips_finished_steps(fakes, tmp_path):
-    runtime = memory_runtime(plan_steps(True, True, False, False, "plain"))
+    runtime = memory_runtime(ENGINE_STEPS)
     run_alone(tmp_path, runtime)
     first_calls = list(fakes.crew_calls)
     run_alone(tmp_path, runtime)
     assert fakes.crew_calls == first_calls  # no new agent calls: every step was already done
-    assert fakes.video_calls == 1 and len(fakes.synth_calls) == 1
-
-
-def test_a_draft_approval_pauses_the_standalone_flow(fakes, tmp_path):
-    flow = ContentFlow()
-    flow.kickoff({"crewai_trigger_payload": {**PAYLOAD, "output_dir": str(tmp_path), "require_approval": True}})
-    assert flow._runtime.progress("solo1").status("review") == "running"  # waiting at the gate
-    assert fakes.video_calls == 0 and not fakes.synth_calls

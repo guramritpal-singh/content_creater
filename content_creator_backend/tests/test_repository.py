@@ -2,7 +2,7 @@ import threading
 
 from content_creater_backend.persistence import repository
 from content_creater_backend.persistence.progress import DbProgress as Progress
-from content_creater_flow.services.progress import labelled_steps, plan_steps
+from content_creater_backend.jobs.steps import labelled_steps, plan_steps
 
 REQUEST = {"topic": "a topic", "voiceover": True, "make_video": True}
 STEPS = labelled_steps(["research", "script", "video"])

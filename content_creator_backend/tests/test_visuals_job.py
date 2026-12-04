@@ -10,7 +10,7 @@ from content_creator_media.visuals import generate as gen
 from content_creator_media.visuals.types import Visual, VisualError
 from content_creator_media.models import Scene
 from content_creator_media.config.pipeline import VideoSettings
-from content_creater_flow.services.progress import plan_steps
+from content_creater_backend.jobs.steps import plan_steps
 
 
 class Maker:

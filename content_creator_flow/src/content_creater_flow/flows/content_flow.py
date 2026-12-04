@@ -1,8 +1,9 @@
-"""The content workflow, checkpointed step by step.
+"""The agentic workflow: research, script, storyboard, packaging, checkpointed step by step.
 
-Every step saves its output (through the runtime's checkpoint store) when it finishes. Running the flow again for
-the same job skips steps already done and continues from the first unfinished one, which
-is how a job resumes after a failure (for example in the voiceover step).
+Every step saves its output (through the runtime's checkpoint store) when it finishes. Running the
+flow again for the same job skips steps already done and continues from the first unfinished one,
+which is how a job resumes after a failure. What happens with the result (approval, voiceover,
+visuals, video) is not the flow's business: the backend runs the media app after it.
 """
 
 import logging
@@ -15,10 +16,8 @@ from crewai.flow import Flow, listen, start
 
 from content_creater_flow.crews.content_crew.content_crew import ContentCrew
 from content_creater_flow.models import Storyboard
-from content_creator_media.models import Storyboard as MediaStoryboard
-from content_creator_media.studio import produce
 from content_creater_flow.ports import Runtime, memory_runtime
-from content_creater_flow.services.progress import plan_steps
+from content_creater_flow.services.progress import ENGINE_STEPS
 
 log = logging.getLogger(__name__)
 
@@ -38,10 +37,6 @@ class ContentState(BaseModel):
     audience: str = "a general audience"
     duration_minutes: int = 5
     notes: str = ""
-    voiceover: bool = True
-    make_video: bool = True
-    require_approval: bool = False
-    visuals: str = "plain"
     research: str = ""
     script: str = ""
     storyboard: Storyboard | None = None
@@ -65,17 +60,9 @@ class ContentFlow(Flow[ContentState]):
         s.audience = payload.get("audience", s.audience)
         s.duration_minutes = int(payload.get("duration_minutes", s.duration_minutes))
         s.notes = payload.get("notes", s.notes)
-        s.voiceover = bool(payload.get("voiceover", s.voiceover))
-        s.make_video = bool(payload.get("make_video", s.make_video))
         s.output_dir = payload.get("output_dir", s.output_dir)
-        s.visuals = payload.get("visuals", s.visuals)
-        s.require_approval = bool(payload.get("require_approval", False)) and (
-            s.voiceover or s.make_video
-        )
         if self._runtime is None:
-            self._runtime = memory_runtime(
-                plan_steps(s.voiceover, s.make_video, s.require_approval, bool(payload.get("require_video_approval")), s.visuals)
-            )
+            self._runtime = memory_runtime(ENGINE_STEPS)
         self._load_checkpoints()
         restored = [key for key in STEP_FIELDS if self._runtime.checkpoints.get(s.job_id, key) is not None]
         log.info(
@@ -110,25 +97,6 @@ class ContentFlow(Flow[ContentState]):
                 self.state.storyboard.model_dump_json(indent=2), encoding="utf-8"
             )
         log.info("Saved script.md, storyboard.json and youtube_package.md")
-
-    @listen(save_content)
-    def produce_media(self):
-        progress = self._runtime.progress(self.state.job_id)
-        if self.state.require_approval and not progress.is_done("review"):
-            log.info("Draft is ready; waiting for your approval before voiceover and video")
-            progress.start("review")  # the job runner sees a waiting gate and pauses the job
-            return
-        if not self.state.storyboard:
-            log.warning("No storyboard, skipping voiceover and video")
-            return
-        produce(
-            Path(self.state.output_dir),
-            MediaStoryboard.model_validate(self.state.storyboard.model_dump()),
-            self.state.voiceover,
-            self.state.make_video,
-            progress,
-            self.state.visuals,
-        )
 
     # ---- checkpoint helpers ---------------------------------------------------------
 

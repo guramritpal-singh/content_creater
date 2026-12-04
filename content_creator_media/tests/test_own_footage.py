@@ -100,9 +100,9 @@ def test_replaced_files_are_picked_up_on_a_rerun(tmp_path, monkeypatch):
 
 
 def test_own_has_no_separate_step_and_does_not_count_against_the_ai_cap(tmp_path):
-    from content_creater_flow.services.progress import plan_steps
+    from content_creator_media.steps import plan_steps
 
-    assert "visuals" not in plan_steps(True, True, True, True, "own")
+    assert "visuals" not in plan_steps(True, True, True, "own")
     source = make(tmp_path / "mine", "1.mp4", "2.mp4", "3.mp4")
     result = gen.generate_visuals(board(3), tmp_path / "v", settings(source, max_ai_scenes=1), "own")
     assert {v.provider for v in result.values()} == {"own"}

@@ -6,16 +6,8 @@ authors = [{ name = "Jenz", email = "you@example.com" }]
 requires-python = ">=3.10,<3.14"
 dependencies = [
     "crewai[litellm,tools,anthropic]==1.15.0",
-    "content_creator_media",
-    "imageio-ffmpeg>=0.8.1",
-    "mutagen>=1.48.1",
-    "pillow>=12.2.0",
     "python-dotenv>=1.2.2",
-    "requests>=2.34.2",
 ]
-
-[tool.uv.sources]
-content_creator_media = { workspace = true }
 
 [project.scripts]
 engine = "content_creater_flow.main:run"
