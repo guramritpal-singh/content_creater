@@ -40,3 +40,17 @@ def test_explicit_provider_wins(monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "anthropic/opus")
     assert factory.resolve_provider() == "claude_cli"
     assert factory.build_llm().model == "opus"  # API-style prefix is stripped
+
+
+def test_a_gateway_can_be_named_anything_and_still_gets_tools(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:4000/v1")
+    monkeypatch.setenv("LLM_MODEL", "openai/sonnet")
+    llm = factory.build_llm()
+    assert llm.model == "sonnet" and llm.supports_function_calling()
+    assert factory.llm_info() == {"provider": "anthropic", "label": "Claude via a gateway", "model": "sonnet"}
+
+
+def test_the_openai_prefix_means_nothing_without_a_base_url(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("LLM_MODEL", "openai/sonnet")
+    assert factory.llm_info()["label"] == "Claude via the Anthropic API"

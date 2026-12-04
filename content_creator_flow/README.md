@@ -65,15 +65,15 @@ protocol for `claude -p`. Start it, then in `.env`:
 
 ```
 LLM_BASE_URL=http://127.0.0.1:4000/v1
-LLM_MODEL=openai/gpt-4o        # only a label; the gateway answers with its own Claude model
+LLM_MODEL=openai/sonnet        # any name after openai/; the gateway answers with its own Claude model
 LLM_API_KEY=anything           # or the gateway's PROXY_API_KEY
 ```
 
-Keep the `openai/` model name to one CrewAI knows supports tool calls (such as `gpt-4o`). With a name it does not
-know, such as `openai/claude-sonnet-5-5`, CrewAI sends no tools and the gateway's JSON tool call comes back as the
-final answer. Tested with the gateway's stand-in CLI only: how a real Claude follows the protocol, how slow
-each call is (one CLI process per call), and the structured storyboard step (the gateway ignores
-`response_format`) are untested.
+The model name after `openai/` can be anything (the gateway ignores it). The engine names the provider to CrewAI
+itself, because CrewAI otherwise judges tool support by the name: a name it does not know, such as a bare
+`claude-sonnet-5-5`, would get no tools, and the gateway's JSON tool call would come back as the final answer.
+Tested with the gateway's stand-in CLI only: how a real Claude follows the protocol, how slow each call is
+(one CLI process per call), and the structured storyboard step (the gateway ignores `response_format`) are untested.
 
 ### Checking and revising
 
