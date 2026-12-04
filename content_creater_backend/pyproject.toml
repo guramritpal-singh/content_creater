@@ -1,0 +1,39 @@
+[project]
+name = "content_creater_backend"
+version = "0.1.0"
+description = "Web operations for the content creator: API, jobs, database, publishing"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "content_creater_flow",
+    "cryptography>=45.0.0",
+    "fastapi>=0.141.1",
+    "pyodbc>=5.2.0",
+    "python-dotenv>=1.2.2",
+    "pyyaml>=6.0",
+    "requests>=2.34.2",
+    "sqlalchemy>=2.0.36",
+    "uvicorn[standard]>=0.49.0",
+]
+
+[tool.uv.sources]
+content_creater_flow = { workspace = true }
+
+[project.scripts]
+serve = "content_creater_backend.api.server:serve"
+kickoff = "content_creater_backend.cli.commands:kickoff"
+run_crew = "content_creater_backend.cli.commands:kickoff"
+plot = "content_creater_backend.cli.commands:plot"
+run_with_trigger = "content_creater_backend.cli.commands:run_with_trigger"
+resume = "content_creater_backend.cli.commands:resume"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

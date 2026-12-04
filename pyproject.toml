@@ -1,0 +1,22 @@
+# The workspace root: one lockfile and one virtual environment for both Python projects.
+#   uv sync             installs everything
+#   uv run serve        starts the API (from content_creater_backend)
+[project]
+name = "content-creator"
+version = "0.0.0"
+description = "Workspace for the content creator's Python projects"
+requires-python = ">=3.10,<3.14"
+dependencies = ["content_creater_backend"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["content_creator_flow", "content_creater_backend"]
+
+[tool.uv.sources]
+content_creater_backend = { workspace = true }
+content_creater_flow = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest>=9.2.0"]
