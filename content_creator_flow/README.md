@@ -57,6 +57,24 @@ With no `ANTHROPIC_API_KEY` the agents use your logged-in Claude Code CLI. Put k
 `.env.example`); `uv run engine` reads that file and no other, and the engine never reads a `.env` when it is
 used as a library. The agents and prompts are in `src/content_creater_flow/crews/content_crew/config/`.
 
+### Using a gateway (claude-gateway)
+
+An OpenAI-compatible server in front of Claude, such as the `claude-gateway` project, gives the researcher web tools
+on your Claude subscription, with no Anthropic API key. The gateway turns the engine's tool calls into a JSON
+protocol for `claude -p`. Start it, then in `.env`:
+
+```
+LLM_BASE_URL=http://127.0.0.1:4000/v1
+LLM_MODEL=openai/gpt-4o        # only a label; the gateway answers with its own Claude model
+LLM_API_KEY=anything           # or the gateway's PROXY_API_KEY
+```
+
+Keep the `openai/` model name to one CrewAI knows supports tool calls (such as `gpt-4o`). With a name it does not
+know, such as `openai/claude-sonnet-5-5`, CrewAI sends no tools and the gateway's JSON tool call comes back as the
+final answer. Tested with the gateway's stand-in CLI only: how a real Claude follows the protocol, how slow
+each call is (one CLI process per call), and the structured storyboard step (the gateway ignores
+`response_format`) are untested.
+
 ### Checking and revising
 
 After each step the flow checks the result with plain code, no model involved: the script's length against the
