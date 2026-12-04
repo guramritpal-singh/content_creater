@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
-from content_creater_flow.config.pipeline import VideoSettings
+from content_creator_media.config.pipeline import VideoSettings
 
 SPEECH_FONTS = [
     "C:/Windows/Fonts/segoeui.ttf",

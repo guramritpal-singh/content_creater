@@ -1,4 +1,4 @@
-from content_creater_flow.models import Scene
+from content_creator_media.models import Scene
 
 MAX_PROMPT_CHARS = 1500
 

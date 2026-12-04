@@ -7,20 +7,20 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import replace
 from pathlib import Path
 
-from content_creater_flow.config.pipeline import PipelineSettings
-from content_creater_flow.media.visuals import manifest
-from content_creater_flow.media.visuals.fal import FalProvider
-from content_creater_flow.media.visuals.own import OwnFootageProvider
-from content_creater_flow.media.visuals.replicate import ReplicateProvider
-from content_creater_flow.media.visuals.stock import StockProvider
-from content_creater_flow.media.visuals.types import (
+from content_creator_media.config.pipeline import PipelineSettings
+from content_creator_media.visuals import manifest
+from content_creator_media.visuals.fal import FalProvider
+from content_creator_media.visuals.own import OwnFootageProvider
+from content_creator_media.visuals.replicate import ReplicateProvider
+from content_creator_media.visuals.stock import StockProvider
+from content_creator_media.visuals.types import (
     AI_PROVIDERS,
     ProviderUnavailable,
     Visual,
     VisualError,
     VisualProvider,
 )
-from content_creater_flow.models import Scene, Storyboard
+from content_creator_media.models import Scene, Storyboard
 
 log = logging.getLogger(__name__)
 

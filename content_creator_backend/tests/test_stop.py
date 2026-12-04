@@ -91,7 +91,7 @@ def test_a_stop_during_the_media_steps_is_honoured_between_scenes(client, wait_f
         client.post(f"/jobs/{job_id}/stop")
         return original(text, path, voice_id, settings)
 
-    from content_creater_flow.media import studio
+    from content_creator_media import studio
 
     monkeypatch.setattr(studio, "synthesize", stop_while_recording)
     job_id = client.post("/jobs", json=BODY).json()["id"]

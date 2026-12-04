@@ -5,9 +5,9 @@ generate.py picks one, falls back when it fails and keeps the safety cap; manife
 the result per scene so a resumed job does not pay twice.
 """
 
-from content_creater_flow.media.visuals.generate import build_provider, generate_visuals
-from content_creater_flow.media.visuals.manifest import load_all
-from content_creater_flow.media.visuals.types import (
+from content_creator_media.visuals.generate import build_provider, generate_visuals
+from content_creator_media.visuals.manifest import load_all
+from content_creator_media.visuals.types import (
     ProviderUnavailable,
     Visual,
     VisualError,

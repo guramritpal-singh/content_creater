@@ -9,12 +9,12 @@ import logging
 import os
 from pathlib import Path
 
-from content_creater_flow.config.pipeline import SettingsError, load_settings
-from content_creater_flow.models import Storyboard
-from content_creater_flow.ports import ProgressSink
-from content_creater_flow.media.audio.elevenlabs import synthesize
-from content_creater_flow.media.video.assemble import assemble_video
-from content_creater_flow.media.visuals import generate_visuals, load_all
+from content_creator_media.config.pipeline import SettingsError, load_settings
+from content_creator_media.models import Storyboard
+from content_creator_media.ports import ProgressSink
+from content_creator_media.audio.elevenlabs import synthesize
+from content_creator_media.video.assemble import assemble_video
+from content_creator_media.visuals import generate_visuals, load_all
 
 
 log = logging.getLogger(__name__)

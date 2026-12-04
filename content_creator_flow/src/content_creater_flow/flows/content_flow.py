@@ -15,7 +15,8 @@ from crewai.flow import Flow, listen, start
 
 from content_creater_flow.crews.content_crew.content_crew import ContentCrew
 from content_creater_flow.models import Storyboard
-from content_creater_flow.media.studio import produce
+from content_creator_media.models import Storyboard as MediaStoryboard
+from content_creator_media.studio import produce
 from content_creater_flow.ports import Runtime, memory_runtime
 from content_creater_flow.services.progress import plan_steps
 
@@ -122,7 +123,7 @@ class ContentFlow(Flow[ContentState]):
             return
         produce(
             Path(self.state.output_dir),
-            self.state.storyboard,
+            MediaStoryboard.model_validate(self.state.storyboard.model_dump()),
             self.state.voiceover,
             self.state.make_video,
             progress,

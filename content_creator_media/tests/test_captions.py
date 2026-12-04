@@ -4,9 +4,9 @@ import subprocess
 
 from PIL import Image
 
-from content_creater_flow.config.pipeline import VideoSettings
-from content_creater_flow.media.video import assemble, captions
-from content_creater_flow.models import Scene
+from content_creator_media.config.pipeline import VideoSettings
+from content_creator_media.video import assemble, captions
+from content_creator_media.models import Scene
 
 TEXT = "Light from the sun looks white, but it hides every colour. When it hits our air, blue bounces the most!"
 

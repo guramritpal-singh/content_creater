@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
-from content_creater_flow.models import Scene
+from content_creator_media.models import Scene
 
 Kind = Literal["image", "video"]
 AI_PROVIDERS = ("fal", "replicate")

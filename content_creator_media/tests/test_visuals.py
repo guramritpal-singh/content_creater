@@ -9,14 +9,14 @@ import io
 import pytest
 from PIL import Image
 
-from content_creater_flow.config.pipeline import PipelineSettings
-from content_creater_flow.media.visuals import http
-from content_creater_flow.media.visuals.fal import FalProvider
-from content_creater_flow.media.visuals.prompts import build_prompt
-from content_creater_flow.media.visuals.replicate import ReplicateProvider
-from content_creater_flow.media.visuals.stock import StockProvider
-from content_creater_flow.media.visuals.types import ProviderUnavailable, VisualError
-from content_creater_flow.models import Scene
+from content_creator_media.config.pipeline import PipelineSettings
+from content_creator_media.visuals import http
+from content_creator_media.visuals.fal import FalProvider
+from content_creator_media.visuals.prompts import build_prompt
+from content_creator_media.visuals.replicate import ReplicateProvider
+from content_creator_media.visuals.stock import StockProvider
+from content_creator_media.visuals.types import ProviderUnavailable, VisualError
+from content_creator_media.models import Scene
 
 
 def picture(fmt="PNG") -> bytes:
@@ -254,7 +254,7 @@ def test_fal_gives_up_after_the_timeout(net, fal_key, scene, tmp_path, monkeypat
     net.on("POST", FAL_QUEUE, fal_submitted())
     net.on("GET", FAL_STATUS, Response(202, {"status": "IN_PROGRESS"}))
     clock = iter(range(0, 100000, 20))  # every look at the clock is 20 seconds later
-    monkeypatch.setattr("content_creater_flow.media.visuals.fal.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("content_creator_media.visuals.fal.time.monotonic", lambda: next(clock))
     with pytest.raises(VisualError, match="did not finish within 30s"):
         FalProvider(settings(timeout_seconds=30), "image").generate(scene, tmp_path)
 
@@ -392,10 +392,10 @@ def test_stock_without_a_key_is_unavailable(scene, tmp_path, monkeypatch):
 
 import logging  # noqa: E402
 
-from content_creater_flow.media.visuals import generate as gen  # noqa: E402
-from content_creater_flow.media.visuals import manifest  # noqa: E402
-from content_creater_flow.media.visuals.types import Visual  # noqa: E402
-from content_creater_flow.models import Storyboard  # noqa: E402
+from content_creator_media.visuals import generate as gen  # noqa: E402
+from content_creator_media.visuals import manifest  # noqa: E402
+from content_creator_media.visuals.types import Visual  # noqa: E402
+from content_creator_media.models import Storyboard  # noqa: E402
 
 
 class FakeProvider:

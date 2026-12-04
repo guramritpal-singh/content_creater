@@ -5,7 +5,7 @@ from pathlib import Path
 
 import requests
 
-from content_creater_flow.config.pipeline import PipelineSettings, VoiceoverSettings, load_settings
+from content_creator_media.config.pipeline import PipelineSettings, VoiceoverSettings, load_settings
 
 log = logging.getLogger(__name__)
 

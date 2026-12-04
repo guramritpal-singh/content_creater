@@ -13,6 +13,7 @@ members = [
     "content-creater-backend",
     "content-creater-flow",
     "content-creator",
+    "content-creator-media",
 ]
 
 [[package]]
@@ -558,6 +559,7 @@ version = "0.1.0"
 source = { editable = "content_creator_backend" }
 dependencies = [
     { name = "content-creater-flow" },
+    { name = "content-creator-media" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "pyodbc", version = "5.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -578,6 +580,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "content-creater-flow", editable = "content_creator_flow" },
+    { name = "content-creator-media", editable = "content_creator_media" },
     { name = "cryptography", specifier = ">=45.0.0" },
     { name = "fastapi", specifier = ">=0.141.1" },
     { name = "pyodbc", specifier = ">=5.2.0" },
@@ -596,6 +599,7 @@ name = "content-creater-flow"
 version = "0.1.0"
 source = { editable = "content_creator_flow" }
 dependencies = [
+    { name = "content-creator-media" },
     { name = "crewai", extra = ["anthropic", "litellm", "tools"] },
     { name = "imageio-ffmpeg" },
     { name = "mutagen" },
@@ -611,6 +615,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "content-creator-media", editable = "content_creator_media" },
     { name = "crewai", extras = ["litellm", "tools", "anthropic"], specifier = "==1.15.0" },
     { name = "imageio-ffmpeg", specifier = ">=0.8.1" },
     { name = "mutagen", specifier = ">=1.48.1" },
@@ -637,6 +642,39 @@ dev = [
 
 [package.metadata]
 requires-dist = [{ name = "content-creater-backend", editable = "content_creator_backend" }]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=9.2.0" }]
+
+[[package]]
+name = "content-creator-media"
+version = "0.1.0"
+source = { editable = "content_creator_media" }
+dependencies = [
+    { name = "imageio-ffmpeg" },
+    { name = "mutagen" },
+    { name = "pillow" },
+    { name = "pydantic" },
+    { name = "python-dotenv" },
+    { name = "pyyaml" },
+    { name = "requests" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "imageio-ffmpeg", specifier = ">=0.8.1" },
+    { name = "mutagen", specifier = ">=1.48.1" },
+    { name = "pillow", specifier = ">=12.2.0" },
+    { name = "pydantic", specifier = ">=2.0" },
+    { name = "python-dotenv", specifier = ">=1.2.2" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "requests", specifier = ">=2.34.2" },
+]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.2.0" }]

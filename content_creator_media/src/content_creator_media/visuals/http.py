@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 import requests
 from PIL import Image
 
-from content_creater_flow.media.visuals.types import VisualError
+from content_creator_media.visuals.types import VisualError
 
 log = logging.getLogger(__name__)
 

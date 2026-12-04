@@ -10,10 +10,10 @@ import imageio_ffmpeg
 from mutagen.mp3 import MP3
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
-from content_creater_flow.config.pipeline import VideoSettings, load_settings
-from content_creater_flow.media.video import captions
-from content_creater_flow.media.visuals.types import Visual
-from content_creater_flow.models import Scene, Storyboard
+from content_creator_media.config.pipeline import VideoSettings, load_settings
+from content_creator_media.video import captions
+from content_creator_media.visuals.types import Visual
+from content_creator_media.models import Scene, Storyboard
 
 log = logging.getLogger(__name__)
 

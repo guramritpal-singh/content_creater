@@ -2,11 +2,11 @@
 
 import pytest
 
-from content_creater_flow.config.pipeline import PipelineSettings
-from content_creater_flow.media.visuals import generate as gen
-from content_creater_flow.media.visuals.own import OwnFootageProvider, scan
-from content_creater_flow.media.visuals.types import ProviderUnavailable, VisualError
-from content_creater_flow.models import Scene, Storyboard
+from content_creator_media.config.pipeline import PipelineSettings
+from content_creator_media.visuals import generate as gen
+from content_creator_media.visuals.own import OwnFootageProvider, scan
+from content_creator_media.visuals.types import ProviderUnavailable, VisualError
+from content_creator_media.models import Scene, Storyboard
 
 
 def make(folder, *names):

@@ -5,6 +5,7 @@ description = "Web operations for the content creator: API, jobs, database, publ
 requires-python = ">=3.10,<3.14"
 dependencies = [
     "content_creater_flow",
+    "content_creator_media",
     "cryptography>=45.0.0",
     "fastapi>=0.141.1",
     "pyodbc>=5.2.0",
@@ -17,6 +18,7 @@ dependencies = [
 
 [tool.uv.sources]
 content_creater_flow = { workspace = true }
+content_creator_media = { workspace = true }
 
 [project.scripts]
 serve = "content_creater_backend.api.server:serve"

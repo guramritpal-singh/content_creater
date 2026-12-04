@@ -12,7 +12,7 @@ from pathlib import Path
 
 from content_creater_backend import paths
 from content_creater_flow import logs
-from content_creater_flow.config.pipeline import SettingsError, load_settings
+from content_creator_media.config.pipeline import SettingsError, load_settings
 from content_creater_flow.flows import ContentFlow
 from content_creater_backend.jobs.models import JobRequest
 from content_creater_backend.persistence import repository

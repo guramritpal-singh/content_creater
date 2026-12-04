@@ -12,11 +12,12 @@ dependencies = ["content_creater_backend"]
 package = false
 
 [tool.uv.workspace]
-members = ["content_creator_flow", "content_creator_backend"]
+members = ["content_creator_flow", "content_creator_backend", "content_creator_media"]
 
 [tool.uv.sources]
 content_creater_backend = { workspace = true }
 content_creater_flow = { workspace = true }
+content_creator_media = { workspace = true }
 
 [dependency-groups]
 dev = ["pytest>=9.2.0"]

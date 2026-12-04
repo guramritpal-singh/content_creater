@@ -11,11 +11,11 @@ import os
 import time
 from pathlib import Path
 
-from content_creater_flow.config.pipeline import PipelineSettings
-from content_creater_flow.media.visuals import http
-from content_creater_flow.media.visuals.prompts import build_prompt
-from content_creater_flow.media.visuals.types import Kind, ProviderUnavailable, Visual, VisualError
-from content_creater_flow.models import Scene
+from content_creator_media.config.pipeline import PipelineSettings
+from content_creator_media.visuals import http
+from content_creator_media.visuals.prompts import build_prompt
+from content_creator_media.visuals.types import Kind, ProviderUnavailable, Visual, VisualError
+from content_creator_media.models import Scene
 
 log = logging.getLogger(__name__)
 

@@ -9,9 +9,9 @@ import re
 import shutil
 from pathlib import Path
 
-from content_creater_flow.config.pipeline import PipelineSettings
-from content_creater_flow.media.visuals.types import ProviderUnavailable, Visual, VisualError
-from content_creater_flow.models import Scene
+from content_creator_media.config.pipeline import PipelineSettings
+from content_creator_media.visuals.types import ProviderUnavailable, Visual, VisualError
+from content_creator_media.models import Scene
 
 log = logging.getLogger(__name__)
 

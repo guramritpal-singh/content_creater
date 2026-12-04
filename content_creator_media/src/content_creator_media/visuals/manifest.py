@@ -8,7 +8,7 @@ import json
 import threading
 from pathlib import Path
 
-from content_creater_flow.media.visuals.types import Visual
+from content_creator_media.visuals.types import Visual
 
 MANIFEST_NAME = "manifest.json"
 _lock = threading.Lock()

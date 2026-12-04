@@ -7,9 +7,9 @@ import pytest
 from content_creater_backend.jobs import JobRequest, service
 from content_creater_backend.overview import describe
 from content_creater_backend.persistence.progress import DbProgress as Progress
-from content_creater_flow.config.pipeline import SettingsError
-from content_creater_flow.media import studio as production
-from content_creater_flow.models import Scene, Storyboard
+from content_creator_media.config.pipeline import SettingsError
+from content_creator_media import studio as production
+from content_creator_media.models import Scene, Storyboard
 
 
 @pytest.fixture

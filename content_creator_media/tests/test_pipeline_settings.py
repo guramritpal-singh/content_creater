@@ -5,19 +5,19 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from content_creater_flow.config.pipeline import (
+from content_creator_media.config.pipeline import (
     DEFAULT_FILE,
     PipelineSettings,
     SettingsError,
     load_settings,
 )
-from content_creater_flow.models import Scene, Storyboard
-from content_creater_flow.media import studio as production
-from content_creater_flow.media.audio import elevenlabs as voiceover
-from content_creater_flow.media.video import assemble as video
-from content_creater_flow.media.visuals import http
-from content_creater_flow.media.visuals.stock import StockProvider
-from content_creater_flow.media.visuals.types import ProviderUnavailable, Visual
+from content_creator_media.models import Scene, Storyboard
+from content_creator_media import studio as production
+from content_creator_media.audio import elevenlabs as voiceover
+from content_creator_media.video import assemble as video
+from content_creator_media.visuals import http
+from content_creator_media.visuals.stock import StockProvider
+from content_creator_media.visuals.types import ProviderUnavailable, Visual
 
 
 @pytest.fixture

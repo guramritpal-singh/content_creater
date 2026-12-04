@@ -5,13 +5,25 @@ from fastapi.testclient import TestClient
 
 from content_creater_backend.api.app import create_app
 from content_creater_backend.jobs import service
-from content_creater_flow.media import studio as production  # noqa: F401
-from content_creater_flow.testing import STORYBOARD, Fakes, install_fakes  # noqa: F401 - re-exported for the tests
+from content_creator_media import studio as production  # noqa: F401
+from content_creator_media.testing import MediaFakes, install_media_fakes
+from content_creater_flow.testing import STORYBOARD, EngineFakes, install_fakes  # noqa: F401 - STORYBOARD is re-exported for the tests
 from content_creater_backend.persistence import engine, overrides
+
+class Fakes(EngineFakes, MediaFakes):
+    """Every paid call (agents, voice, ffmpeg) faked at once, with one object to inspect."""
+
+    def __init__(self) -> None:
+        EngineFakes.__init__(self)
+        MediaFakes.__init__(self)
+
 
 @pytest.fixture
 def fakes(monkeypatch) -> Fakes:
-    return install_fakes(monkeypatch)
+    fake = Fakes()
+    install_fakes(monkeypatch, fake)
+    install_media_fakes(monkeypatch, fake)
+    return fake
 
 
 @pytest.fixture(autouse=True)
