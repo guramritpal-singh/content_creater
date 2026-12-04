@@ -2,22 +2,41 @@
 name = "content_creater_flow"
 version = "0.1.0"
 description = "content_creater_flow using crewAI"
-authors = [{ name = "Your Name", email = "you@example.com" }]
+authors = [{ name = "Jenz", email = "you@example.com" }]
 requires-python = ">=3.10,<3.14"
 dependencies = [
-    "crewai[litellm,tools]==1.15.0",
+    "crewai[litellm,tools,anthropic]==1.15.0",
+    "cryptography>=45.0.0",
+    "fastapi>=0.141.1",
+    "imageio-ffmpeg>=0.8.1",
+    "mutagen>=1.48.1",
+    "pillow>=12.2.0",
+    "pyodbc>=5.2.0",
     "python-dotenv>=1.2.2",
+    "requests>=2.34.2",
+    "sqlalchemy>=2.0.36",
+    "uvicorn[standard]>=0.49.0",
 ]
 
 [project.scripts]
-kickoff = "content_creater_flow.main:kickoff"
-run_crew = "content_creater_flow.main:kickoff"
-plot = "content_creater_flow.main:plot"
-run_with_trigger = "content_creater_flow.main:run_with_trigger"
+serve = "content_creater_flow.api.server:serve"
+kickoff = "content_creater_flow.cli.commands:kickoff"
+run_crew = "content_creater_flow.cli.commands:kickoff"
+plot = "content_creater_flow.cli.commands:plot"
+run_with_trigger = "content_creater_flow.cli.commands:run_with_trigger"
+resume = "content_creater_flow.cli.commands:resume"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.crewai]
 type = "flow"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

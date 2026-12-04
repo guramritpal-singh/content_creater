@@ -2,3 +2,7 @@
 __pycache__/
 lib/
 .DS_Store
+output/jobs/
+output/*.db
+output/*.db-*
+output/credentials.key
