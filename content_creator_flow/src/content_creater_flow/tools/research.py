@@ -25,6 +25,9 @@ UNTRUSTED = (
 )
 
 
+STOPPED = "Research was stopped. Finish now with what you have."
+
+
 @dataclass(frozen=True)
 class Source:
     url: str
@@ -49,15 +52,29 @@ class ResearchSession:
         self.queries: list[str] = []
         self.sources: list[Source] = []  # pages that were read
         self.seen_urls: set[str] = set()  # every address that turned up in a search or was read
+        # Set when the activity report raised (a stop request): the agent framework would swallow the error
+        # inside a tool, so it is kept here, the tools stop working, and the caller raises it afterwards.
+        self.interrupted: Exception | None = None
+
+    def _notify(self, message: str) -> bool:
+        """Report what is being done. False if that was interrupted (see `interrupted`)."""
+        try:
+            self._report(message)
+        except Exception as exc:  # noqa: BLE001 - whatever the reporter raised is handed back to the caller
+            self.interrupted = exc
+        return self.interrupted is None
 
     def search(self, query: str) -> str:
+        if self.interrupted:
+            return STOPPED
         query = (query or "").strip()
         if not query:
             return "Give a search query."
         if len(self.queries) >= self.max_searches:
             return f"The search limit ({self.max_searches}) is used up. Write the brief from what you have already found."
         self.queries.append(query)
-        self._report(f"Searching: {query[:80]}")
+        if not self._notify(f"Searching: {query[:80]}"):
+            return STOPPED
         try:
             provider = self._provider or searching.get_provider()
             results = provider.search(query, max_results=5)
@@ -72,11 +89,14 @@ class ResearchSession:
         return "\n".join(lines) + f"\n\n({UNTRUSTED})"
 
     def fetch(self, url: str) -> str:
+        if self.interrupted:
+            return STOPPED
         url = (url or "").strip()
         if len(self.sources) >= self.max_fetches:
             return f"The page limit ({self.max_fetches}) is used up. Write the brief from what you have already read."
         host = urlsplit(url).hostname or url[:60]
-        self._report(f"Reading: {host}")
+        if not self._notify(f"Reading: {host}"):
+            return STOPPED
         try:
             page = self._reader(url)
         except fetching.FetchError as exc:
@@ -87,6 +107,13 @@ class ResearchSession:
             self.sources.append(Source(page.url, page.title or host))
         note = " (cut: only the start of the page is shown)" if page.truncated else ""
         return f"Page: {page.title or host}\nAddress: {page.url}{note}\n--- begin page text ---\n{page.text}\n--- end page text ---\n\n({UNTRUSTED})"
+
+
+def sources_section(sources: list[Source]) -> str:
+    """The pages that were read, as a markdown list to put at the end of the brief ('' when there are none)."""
+    if not sources:
+        return ""
+    return "## Sources\n" + "\n".join(f"- {s.title} - {s.url}" for s in sources)
 
 
 class _SearchInput(BaseModel):

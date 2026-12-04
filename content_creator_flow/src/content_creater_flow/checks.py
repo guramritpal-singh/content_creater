@@ -111,6 +111,27 @@ def check_package(package: str) -> list[str]:
     return problems
 
 
+_URL = re.compile(r"https?://[^\s<>\")\]]+")
+
+
+def _normal_url(url: str) -> str:
+    return url.rstrip(".,;:!?'*").rstrip("/").lower()
+
+
+def check_sources(brief: str, seen_urls: set[str]) -> list[str]:
+    """Addresses in the brief that the agent never saw in a search or read. Those were made up."""
+    seen = {_normal_url(u) for u in seen_urls}
+    invented = []
+    for url in _URL.findall(brief or ""):
+        if _normal_url(url) not in seen and url not in invented:
+            invented.append(url)
+    if not invented:
+        return []
+    shown = ", ".join(invented[:3]) + (f" and {len(invented) - 3} more" if len(invented) > 3 else "")
+    return [f"The brief cites web addresses that did not come from your searches: {shown}. "
+            "Cite only addresses that web_search or read_web_page returned, or remove them."]
+
+
 def check_step(key: str, result, *, script: str, minutes: int) -> list[str]:
     """The problems with one step's output. `result` is the storyboard for that step, text for the others."""
     if key == "script":
