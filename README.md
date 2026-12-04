@@ -57,7 +57,7 @@ content_creator_flow   content_creator_media
 - The dashboard knows only the backend's HTTP API.
 
 ### Why it is split this way
-- **Lean agent code:** the engine has one dependency. You can change prompts and agents without touching ffmpeg or the database.
+- **Lean agent code:** the engine has no database, web stack or media libraries. You can change prompts and agents without touching ffmpeg or the database.
 - **Fast tests:** the engine's and the media app's tests run in seconds, because they need no database, no web stack and no real paid services.
 - **Replaceable parts:** a new voice or video provider is one file in the media app. A new platform to publish to is one file in the backend. Neither touches the agents.
 

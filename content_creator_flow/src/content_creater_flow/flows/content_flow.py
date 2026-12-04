@@ -6,6 +6,7 @@ which is how a job resumes after a failure. What happens with the result (approv
 visuals, video) is not the flow's business: the backend runs the media app after it.
 """
 
+import json
 import logging
 import time
 from pathlib import Path
@@ -14,10 +15,12 @@ from pydantic import BaseModel
 
 from crewai.flow import Flow, listen, start
 
+from content_creater_flow import checks, settings
 from content_creater_flow.crews.content_crew.content_crew import ContentCrew
 from content_creater_flow.models import Storyboard
 from content_creater_flow.ports import Runtime, memory_runtime
 from content_creater_flow.services.progress import ENGINE_STEPS
+from content_creater_flow.tools import ResearchSession, build_research_tools, sources_section
 
 log = logging.getLogger(__name__)
 
@@ -126,6 +129,7 @@ class ContentFlow(Flow[ContentState]):
             "research": s.research,
             "script": s.script,
             "storyboard": s.storyboard.model_dump_json(indent=2) if s.storyboard else "",
+            "revision_notes": "",
         }
 
     def _crew_step(self, key: str) -> None:
@@ -135,23 +139,74 @@ class ContentFlow(Flow[ContentState]):
 
         progress = self._runtime.progress(self.state.job_id)
         progress.start(key)
+        limit = settings.max_revisions()
         inputs = self._crew_inputs()
         log.info(
             "%s: asking the %s agent (inputs: %s)",
             key, key, ", ".join(f"{k}={len(str(v))} chars" for k, v in inputs.items() if k in STEP_FIELDS.values() or k == "notes"),
         )
+
+        session = tools = None
+        if key == "research" and settings.tools_enabled():
+            # Each tool call reports itself as the step's detail line (which is also where a stop request lands).
+            session = ResearchSession(on_activity=lambda message: progress.start(key, message))
+            tools = build_research_tools(session)
+
         started = time.monotonic()
-        output = ContentCrew().run_step(key, inputs)
+        attempt = 0
+        while True:
+            crew = ContentCrew()
+            output = crew.run_step(key, inputs, tools=tools) if tools else crew.run_step(key, inputs)
+            if session and session.interrupted:
+                raise session.interrupted
+            if key == "storyboard":
+                if output.pydantic is None:
+                    raise RuntimeError("The model did not return a valid storyboard")
+                result, value = output.pydantic, output.pydantic.model_dump_json(indent=2)
+            else:
+                result = value = output.raw
+
+            problems = checks.check_step(key, result, script=self.state.script, minutes=self.state.duration_minutes)
+            if session:
+                problems += checks.check_sources(value, session.seen_urls)
+            if not problems or attempt >= limit:
+                break
+            attempt += 1
+            log.warning("%s: attempt %d did not pass (%s)", key, attempt, "; ".join(problems))
+            progress.start(key, f"Revision {attempt} of {limit}: {problems[0]}")  # a stop request lands here too
+            inputs = {**self._crew_inputs(), "revision_notes": checks.revision_notes(problems, value)}
+
+        used = ""
+        if session:
+            used = self._record_sources(session)
+            value = f"{value}\n\n{sources_section(session.sources)}".rstrip() if session.sources else value
 
         if key == "storyboard":
-            if output.pydantic is None:
-                raise RuntimeError("The model did not return a valid storyboard")
-            self.state.storyboard = output.pydantic
-            value = output.pydantic.model_dump_json(indent=2)
+            self.state.storyboard = result
         else:
-            value = output.raw
             setattr(self.state, STEP_FIELDS[key], value)
+        self._runtime.checkpoints.save(self.state.job_id, key, value)  # only the accepted version is saved
+        log.info("%s: agent answered with %d chars in %.1fs after %d attempt(s); saved as a checkpoint",
+                 key, len(value), time.monotonic() - started, attempt + 1)
+        if problems:
+            log.warning("%s: accepted with %d problem(s) left: %s", key, len(problems), "; ".join(problems))
+            detail = f"Accepted with {len(problems)} issue(s) left: {problems[0]}"
+        else:
+            detail = f"Passed after {attempt} revision(s)" if attempt else ""
+        progress.done(key, "; ".join(part for part in (used, detail) if part) or None)
 
-        self._runtime.checkpoints.save(self.state.job_id, key, value)
-        log.info("%s: agent answered with %d chars in %.1fs; saved as a checkpoint", key, len(value), time.monotonic() - started)
-        progress.done(key)
+    def _record_sources(self, session: ResearchSession) -> str:
+        """Save what the researcher looked at as sources.json, and say it in a line for the step's detail."""
+        if not session.queries:
+            log.warning("research: the agent did not search the web, so the brief has no sources")
+            return "No web research was done"
+        out = Path(self.state.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "sources.json").write_text(
+            json.dumps(
+                {"queries": session.queries, "sources": [{"title": s.title, "url": s.url} for s in session.sources]},
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        return f"Searched {len(session.queries)}x, read {len(session.sources)} page(s)"

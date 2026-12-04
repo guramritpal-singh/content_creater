@@ -3,10 +3,18 @@ import os
 
 import json
 
+import pytest
+
 from content_creater_flow import main
 
 
-def test_the_engine_runs_from_a_json_payload_and_writes_its_files(fakes, tmp_path, monkeypatch, capsys):
+@pytest.fixture
+def no_env_file(tmp_path, monkeypatch):
+    """Runs that must not depend on (or be changed by) a developer's real .env."""
+    monkeypatch.setattr(main, "ENV_FILE", tmp_path / "no-such-file.env")
+
+
+def test_the_engine_runs_from_a_json_payload_and_writes_its_files(no_env_file, fakes, tmp_path, monkeypatch, capsys):
     payload = {"topic": "A topic", "job_id": "cli1", "output_dir": str(tmp_path / "out")}
     monkeypatch.setattr("sys.argv", ["engine", json.dumps(payload)])
     result = main.run()
@@ -18,7 +26,7 @@ def test_the_engine_runs_from_a_json_payload_and_writes_its_files(fakes, tmp_pat
     assert "Run cli1" in shown and "done" in shown and "packaging" in shown
 
 
-def test_without_a_payload_it_uses_a_demo_topic_and_a_folder_in_the_current_directory(fakes, tmp_path, monkeypatch):
+def test_without_a_payload_it_uses_a_demo_topic_and_a_folder_in_the_current_directory(no_env_file, fakes, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("sys.argv", ["engine"])
     result = main.run()

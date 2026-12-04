@@ -18,18 +18,32 @@ class EngineFakes:
 
     def __init__(self) -> None:
         self.crew_calls: list[str] = []
-        self.crew_inputs: dict[str, dict] = {}
+        self.crew_inputs: dict[str, dict] = {}  # the latest inputs per step
+        self.calls: list[tuple[str, dict]] = []  # every call, in order, with its inputs
+        self.tools_given: dict[str, list | None] = {}  # the tools each step was run with (None: none)
+        self.on_tools = None  # called with the tools when a step is run with tools
         self.fail_steps: set[str] = set()
         self.no_storyboard = False
         self.on_step = None  # called with the step name as each crew step starts
+        self.responses: dict[str, list] = {}  # step -> answers to give in turn (text, or a Storyboard for 'storyboard')
 
-    def run_step(self, step: str, inputs: dict):
+    def run_step(self, step: str, inputs: dict, tools=None):
+        self.tools_given[step] = tools
+        if tools and self.on_tools:
+            self.on_tools(tools)  # lets a test play the agent using its tools
         self.crew_calls.append(step)
         self.crew_inputs[step] = dict(inputs)
+        self.calls.append((step, dict(inputs)))
         if self.on_step:
             self.on_step(step)
         if step in self.fail_steps:
             raise ValueError(f"{step} failed")
+        queued = self.responses.get(step)
+        if queued:
+            answer = queued.pop(0) if len(queued) > 1 else queued[0]
+            if step == "storyboard":
+                return SimpleNamespace(raw="", pydantic=answer)
+            return SimpleNamespace(raw=answer, pydantic=None)
         if step == "storyboard":
             return SimpleNamespace(raw="", pydantic=None if self.no_storyboard else STORYBOARD)
         return SimpleNamespace(raw=f"{step} output for {inputs['topic']}", pydantic=None)
@@ -39,4 +53,8 @@ def install_fakes(monkeypatch, fake: EngineFakes | None = None) -> EngineFakes:
     """Replace the agent calls with `fake` (a new EngineFakes if none is given)."""
     fake = fake or EngineFakes()
     monkeypatch.setattr(ContentCrew, "run_step", fake.run_step)
+    # The fake answers are tiny stubs that would fail the length checks, so the revise loop is off unless a test
+    # turns it on (monkeypatch.setenv("ENGINE_MAX_REVISIONS", "2")).
+    monkeypatch.setenv("ENGINE_MAX_REVISIONS", "0")
+    monkeypatch.setenv("ENGINE_TOOLS", "off")  # no web access in tests unless a test turns it on
     return fake
