@@ -1,50 +1,93 @@
-planning_task:
+research_task:
   description: >
-    Create a detailed outline for a blog post about {topic}.
+    Research the topic "{topic}" for a YouTube video aimed at {audience}.
+    The video should run about {duration_minutes} minutes.
 
-    The outline should include:
-    - A compelling title
-    - An introduction hook
-    - 3-5 main sections with key points to cover in each
-    - A conclusion with a call to action
+    SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
+    {notes}
 
-    Make the outline detailed enough that a writer can produce
-    a full blog post from it without additional research.
+    Provide:
+    - The 3-5 strongest angles, and the one you recommend
+    - Key facts, examples and numbers (mark anything uncertain)
+    - Common misconceptions viewers hold
+    - 5 questions the audience is likely asking
   expected_output: >
-    A structured blog post outline with a title, introduction notes,
-    detailed section breakdowns, and conclusion notes.
-  agent: planner
+    A concise research brief with a recommended angle, supporting facts,
+    misconceptions and audience questions.
+  agent: researcher
 
-writing_task:
+script_task:
   description: >
-    Using the outline provided, write a full blog post about {topic}.
+    Using the research brief below, write the full narration script for a
+    YouTube video about {topic}, about {duration_minutes} minutes long
+    (roughly 150 spoken words per minute), for {audience}.
 
-    Requirements:
-    - Follow the outline structure closely
-    - Write in a clear, engaging, and conversational tone
-    - Each section should be 2-3 paragraphs
-    - Include a strong introduction and conclusion
-    - Target around 800-1200 words
+    RESEARCH BRIEF:
+    {research}
+
+    SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
+    {notes}
+
+    Structure:
+    - Hook (first 10 seconds): a bold claim, question or story
+    - Intro: what the viewer will learn and why it matters
+    - 3-5 main sections, each with a clear takeaway
+    - Recap and a natural call to action (subscribe, comment)
+
+    Write only what is spoken. No stage directions, no markdown headings
+    inside the narration.
   expected_output: >
-    A complete blog post in markdown format, ready for editing.
-    The post should follow the outline and be well-written with
-    clear transitions between sections.
-  agent: writer
+    A complete spoken-word script that matches the target duration,
+    organised into labelled sections.
+  agent: scriptwriter
 
-editing_task:
+scene_task:
   description: >
-    Review and edit the blog post about {topic}.
+    Break the script below into scenes.
 
-    Focus on:
-    - Fixing any grammar or spelling errors
-    - Improving sentence clarity and flow
-    - Ensuring consistent tone throughout
-    - Strengthening the introduction and conclusion
-    - Removing any redundancy
+    SCRIPT:
+    {script}
 
-    Do not rewrite the post but rather refine and polish it.
+    SPECIFICS FROM THE CLIENT (apply to visuals and on-screen text; "None" means no extra requirements):
+    {notes}
+
+    For each scene give:
+    - scene number
+    - the exact narration for that scene
+    - on-screen text (max 8 words, or empty)
+    - visual direction
+    - 2-4 stock footage search keywords
+    - a visual prompt: one vivid, self-contained description of the picture for an AI image
+      or video generator (subject, setting, lighting, camera angle, mood). It must not
+      depend on other scenes, must not ask for any text or captions inside the picture, and
+      should keep one consistent visual style across all scenes
+    - estimated duration in seconds
+
+    Cover the whole script, in order, with no narration left out.
   expected_output: >
-    The final, polished blog post in markdown format without '```'.
-    Publication-ready with clean formatting and professional prose.
-  agent: editor
-  output_file: output/post.md
+    A structured storyboard covering the full script.
+  agent: scene_director
+
+packaging_task:
+  description: >
+    Create the YouTube packaging for the video about {topic}.
+
+    SCRIPT:
+    {script}
+
+    STORYBOARD (scenes as JSON, use it for chapter timestamps):
+    {storyboard}
+
+    SPECIFICS FROM THE CLIENT ("None" means no extra requirements):
+    {notes}
+
+    Produce:
+    - 5 title options (under 60 characters, honest, curiosity-driven)
+    - the best title and why
+    - a description: 2-sentence hook, summary, chapters with timestamps
+      based on the scenes, and a call to action
+    - 10-15 tags
+    - a thumbnail concept (image idea, max 4 words of text, colours)
+  expected_output: >
+    A complete YouTube upload package in markdown.
+  agent: packager

@@ -4,32 +4,25 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="fa7a592c-3ac5-4b22-9c87-ed49ee97b67b" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/.name" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/content_creator_flow.iml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/Project_Default.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/profiles_settings.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/AGENTS.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/Description.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/output/LLM_response.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/output/post.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/pyproject.toml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/__init__.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/__init__.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/__init__.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/config/agents.yaml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/config/tasks.yaml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/crews/content_crew/content_crew.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/main.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/tools/__init__.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/tools/custom_tool.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/uv.lock" afterDir="false" />
+    <list default="true" id="fa7a592c-3ac5-4b22-9c87-ed49ee97b67b" name="Changes" comment="Chat integration">
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/api/publish.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/defaults.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/oauth.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/registry.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/service.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/types.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/content_creater_flow/publish/youtube.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_publish.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/API.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/API.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/api/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/api/settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/api/settings.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/config/credentials.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/config/credentials.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/logs/setup.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/logs/setup.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/persistence/repository.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/persistence/repository.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/content_creater_flow/persistence/schema.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/content_creater_flow/persistence/schema.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -50,19 +43,23 @@
   &quot;associatedIndex&quot;: 2
 }</component>
   <component name="ProjectId" id="3FkJuLR5ooZz2GZviqoVIKauLVm" />
-  <component name="ProjectLevelVcsManager" settingsEditedManually="true" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Python.main.executor": "Run",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "ignore.virus.scanning.warn.message": "true",
-    "last_opened_file_path": "D:/Workstation/CrewAI/content_creator_flow/src/content_creater_flow/crews/content_crew"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;D:/Workstation/CrewAI/content_creator_flow&quot;,
+    &quot;project.structure.last.edited&quot;: &quot;Libraries&quot;,
+    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
+    &quot;project.structure.side.proportion&quot;: &quot;0.2&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.lookFeel&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="D:\Workstation\CrewAI\content_creator_flow\src\content_creater_flow\crews\content_crew" />
@@ -95,11 +92,6 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
-    <recent_temporary>
-      <list>
-        <item itemvalue="Python.main" />
-      </list>
-    </recent_temporary>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
@@ -117,6 +109,90 @@
       <option name="presentableId" value="Default" />
       <updated>1782613354344</updated>
     </task>
+    <task id="LOCAL-00001" summary="inital commit">
+      <option name="closed" value="true" />
+      <created>1782792180128</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1782792180128</updated>
+    </task>
+    <task id="LOCAL-00002" summary="database integration">
+      <option name="closed" value="true" />
+      <created>1795297203007</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1795297203007</updated>
+    </task>
+    <task id="LOCAL-00003" summary="major changes">
+      <option name="closed" value="true" />
+      <created>1795311266471</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1795311266471</updated>
+    </task>
+    <task id="LOCAL-00004" summary="major changes">
+      <option name="closed" value="true" />
+      <created>1795315169698</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1795315169698</updated>
+    </task>
+    <task id="LOCAL-00005" summary="Packaging changes">
+      <option name="closed" value="true" />
+      <created>1795316306429</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1795316306429</updated>
+    </task>
+    <task id="LOCAL-00006" summary="Enabled logging">
+      <option name="closed" value="true" />
+      <created>1795317472027</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1795317472027</updated>
+    </task>
+    <task id="LOCAL-00007" summary="Streamline Visuals layer">
+      <option name="closed" value="true" />
+      <created>1795322529856</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1795322529856</updated>
+    </task>
+    <task id="LOCAL-00008" summary="added stop workflow and Key integration in database">
+      <option name="closed" value="true" />
+      <created>1795325755439</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1795325755439</updated>
+    </task>
+    <task id="LOCAL-00009" summary="Chat integration">
+      <option name="closed" value="true" />
+      <created>1795329442905</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1795329442905</updated>
+    </task>
+    <option name="localTasksCounter" value="10" />
     <servers />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="inital commit" />
+    <MESSAGE value="database integration" />
+    <MESSAGE value="major changes" />
+    <MESSAGE value="Packaging changes" />
+    <MESSAGE value="Enabled logging" />
+    <MESSAGE value="Streamline Visuals layer" />
+    <MESSAGE value="added stop workflow and Key integration in database" />
+    <MESSAGE value="Chat integration" />
+    <option name="LAST_COMMIT_MESSAGE" value="Chat integration" />
   </component>
 </project>

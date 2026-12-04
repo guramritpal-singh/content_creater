@@ -1,0 +1,259 @@
+"""A description of the crew and pipeline for display, read from the real config files.
+
+Agents and tasks come straight from config/agents.yaml and config/tasks.yaml, so the overview
+stays accurate when you edit them. The non-agent steps (approval, voiceover, video) are described
+here because they are code, not crew config.
+"""
+
+import os
+import re
+from pathlib import Path
+
+import yaml
+
+from content_creater_flow.config.pipeline import (
+    PipelineSettings,
+    SettingsError,
+    load_settings,
+    settings_path,
+)
+from content_creater_flow.crews.content_crew.content_crew import STEP_TASKS
+from content_creater_flow.llm.factory import llm_info
+from content_creater_flow.services.progress import STEP_LABELS, plan_steps
+from content_creater_flow.media.audio.elevenlabs import resolve_model, resolve_voice_id
+
+CONFIG_DIR = Path(__file__).parent / "config"
+
+# Fields the user supplies, and the output each step hands to the ones after it.
+BRIEF_FIELDS = {
+    "topic": "What the video is about",
+    "audience": "Who it is for",
+    "duration_minutes": "Target length",
+    "notes": "Specifics: tone, points to cover, things to avoid",
+}
+STEP_OUTPUTS = {
+    "research": "Research brief",
+    "script": "Narration script",
+    "storyboard": "Storyboard (scenes as JSON)",
+    "packaging": "Title, description, tags, thumbnail",
+}
+
+
+def _load(name: str) -> dict:
+    return yaml.safe_load((CONFIG_DIR / name).read_text(encoding="utf-8"))
+
+
+def _text(value: str) -> str:
+    return value.strip()
+
+
+def _placeholders(text: str) -> list[str]:
+    seen: list[str] = []
+    for name in re.findall(r"\{(\w+)\}", text):
+        if name not in seen:
+            seen.append(name)
+    return seen
+
+
+def _agents(agents_cfg: dict, tasks_cfg: dict) -> list[dict]:
+    return [
+        {
+            "key": key,
+            "role": _text(cfg["role"]),
+            "goal": _text(cfg["goal"]),
+            "backstory": _text(cfg["backstory"]),
+            "tasks": [t for t, c in tasks_cfg.items() if c.get("agent") == key],
+        }
+        for key, cfg in agents_cfg.items()
+    ]
+
+
+def _tasks(tasks_cfg: dict) -> list[dict]:
+    step_of = {task: step for step, task in STEP_TASKS.items()}
+    tasks = []
+    for key, cfg in tasks_cfg.items():
+        names = _placeholders(cfg["description"])
+        tasks.append(
+            {
+                "key": key,
+                "step": step_of.get(key),
+                "agent": cfg.get("agent"),
+                "description": _text(cfg["description"]),
+                "expected_output": _text(cfg["expected_output"]),
+                "receives_brief": [n for n in names if n in BRIEF_FIELDS],
+                "receives_steps": [n for n in names if n in STEP_OUTPUTS],
+                "produces": step_of.get(key),
+                "structured_output": key == "scene_task",
+            }
+        )
+    return tasks
+
+
+def _voiceover_settings(settings: PipelineSettings) -> dict[str, str]:
+    cfg = settings.voiceover
+    shown = {
+        "Voice ID": resolve_voice_id(cfg),
+        "Model": resolve_model(cfg),
+        **{k.replace("_", " ").capitalize(): str(v) for k, v in cfg.voice_settings().items()},
+    }
+    shown["API key"] = "set" if os.getenv("ELEVENLABS_API_KEY") else "missing (step is skipped)"
+    return shown
+
+
+def _visuals_settings(settings: PipelineSettings) -> dict[str, str]:
+    cfg = settings.visuals
+    service = cfg.fal if cfg.provider == "fal" else cfg.replicate
+    key = "FAL_KEY" if cfg.provider == "fal" else "REPLICATE_API_TOKEN"
+    return {
+        "Default for jobs": cfg.default,
+        "My footage folder": cfg.footage_folder or "not set",
+        "Stock source": cfg.stock_source,
+        "AI service": cfg.provider,
+        "Image model": service.image_model,
+        "Video model": service.video_model,
+        "Style": cfg.style or "none",
+        "If a scene fails": cfg.fallback,
+        "AI scene limit": str(cfg.max_ai_scenes),
+        "Image motion": cfg.image_motion,
+        "Scenes at a time": str(cfg.concurrency),
+        "API key": f"{key} set" if os.getenv(key) else f"{key} missing (scenes use the fallback)",
+    }
+
+
+def _video_settings(settings: PipelineSettings) -> dict[str, str]:
+    cfg = settings.video
+    cap = cfg.caption
+    if not cfg.stock_footage:
+        footage = "off (disabled in pipeline.yaml)"
+    elif os.getenv("PEXELS_API_KEY") or os.getenv("PIXABAY_API_KEY"):
+        footage = "on"
+    else:
+        footage = "off (no PEXELS_API_KEY or PIXABAY_API_KEY, plain background)"
+    return {
+        "Output": f"{cfg.width}x{cfg.height}, {cfg.fps} fps",
+        "Background": cfg.background_color,
+        "Stock footage (Pexels / Pixabay)": footage,
+        "Captions": f"{cap.font_size}px, {cap.position}" if cap.enabled else "off",
+        "Quality": f"crf {cfg.quality_crf}, {cfg.encoder_preset}",
+    }
+
+
+def _relative(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
+    """Every stage in order, including the ones that are not crew agents."""
+    task_for = {t["step"]: t for t in tasks}
+    nodes: list[dict] = [
+        {
+            "key": "brief",
+            "kind": "input",
+            "label": "Your brief",
+            "summary": "Planned in the chat, or filled in by hand.",
+            "fields": [{"name": n, "meaning": m} for n, m in BRIEF_FIELDS.items()],
+        }
+    ]
+
+    for key in plan_steps(True, True, True, True, "ai_image"):
+        node = {"key": key, "label": STEP_LABELS[key], "optional": False}
+        if key in task_for:
+            task = task_for[key]
+            node.update(kind="agent", agent=task["agent"], task=task["key"], produces=STEP_OUTPUTS[key])
+        elif key == "review":
+            node.update(
+                kind="human",
+                optional=True,
+                summary=(
+                    "Optional gate (the 'ask for my approval' option). The job pauses with the "
+                    "script, storyboard and title ready to read. Approve to continue, or reject "
+                    "to stop before any voiceover or video work is paid for."
+                ),
+            )
+        elif key == "audio_review":
+            node.update(
+                kind="human",
+                optional=True,
+                summary=(
+                    "Optional gate (the 'ask before rendering the video' option). The job pauses "
+                    "once the voiceover is done so you can listen. Approve to render the video, or "
+                    "finish with audio only: you keep the audio and the video step is skipped."
+                ),
+            )
+        elif key == "voiceover":
+            node.update(
+                kind="service",
+                optional=True,
+                tool="ElevenLabs",
+                summary="Each scene's narration is turned into an MP3, then joined into one narration track.",
+                settings=_voiceover_settings(settings),
+            )
+        elif key == "visuals":
+            node.update(
+                kind="service",
+                optional=True,
+                tool="fal.ai or Replicate",
+                summary=(
+                    "Only when the job's visuals are AI-made. Each scene gets a picture (slowly zoomed) "
+                    "or a short video clip, generated from the scene director's visual prompt. A scene "
+                    "that fails falls back to stock footage or a plain background, and the number of "
+                    "paid generations per job is capped. Stock footage is fetched while the video "
+                    "renders and needs no step of its own."
+                ),
+                settings=_visuals_settings(settings),
+            )
+        elif key == "video":
+            node.update(
+                kind="service",
+                optional=True,
+                tool="ffmpeg",
+                summary=(
+                    "Each scene becomes a clip: stock footage (or a plain background), the "
+                    "on-screen text, and that scene's voiceover. The clips are joined into one video."
+                ),
+                settings=_video_settings(settings),
+            )
+        nodes.append(node)
+
+    nodes.append(
+        {
+            "key": "outputs",
+            "kind": "output",
+            "label": "What you get",
+            "summary": "Everything is saved with the job and available from its page.",
+            "files": [
+                "script.md",
+                "storyboard.json",
+                "youtube_package.md",
+                "audio/*.mp3",
+                "video/final.mp4",
+            ],
+        }
+    )
+    return nodes
+
+
+def describe() -> dict:
+    agents_cfg, tasks_cfg = _load("agents.yaml"), _load("tasks.yaml")
+    tasks = _tasks(tasks_cfg)
+    try:
+        settings, settings_error = load_settings(), None
+    except SettingsError as exc:
+        settings, settings_error = PipelineSettings(), str(exc)  # show defaults, and say what is wrong
+    return {
+        "llm": llm_info(),
+        "agents": _agents(agents_cfg, tasks_cfg),
+        "tasks": tasks,
+        "pipeline": _pipeline(tasks, settings),
+        "brief_fields": BRIEF_FIELDS,
+        "step_outputs": STEP_OUTPUTS,
+        "config_files": {
+            "agents": _relative(CONFIG_DIR / "agents.yaml"),
+            "tasks": _relative(CONFIG_DIR / "tasks.yaml"),
+            "pipeline": _relative(settings_path()),
+        },
+        "settings_error": settings_error,
+    }
