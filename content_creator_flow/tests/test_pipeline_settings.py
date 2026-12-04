@@ -20,7 +20,7 @@ from content_creater_flow.media.video import assemble as video
 from content_creater_flow.media.visuals import http
 from content_creater_flow.media.visuals.stock import StockProvider
 from content_creater_flow.media.visuals.types import ProviderUnavailable, Visual
-from content_creater_flow.services.progress import Progress
+from content_creater_flow.persistence.progress import DbProgress as Progress
 
 
 @pytest.fixture

@@ -17,7 +17,8 @@ from content_creater_flow.jobs.models import JobRequest
 from content_creater_flow.persistence import repository
 from content_creater_flow.persistence.schema import jobs as jobs_table
 from content_creater_flow.services import cancel
-from content_creater_flow.services.progress import GATES, Progress, labelled_steps, plan_steps
+from content_creater_flow.persistence.progress import DbProgress as Progress, db_runtime
+from content_creater_flow.services.progress import GATES, labelled_steps, plan_steps
 
 JOBS_DIR = Path(os.getenv("JOBS_DIR", "output/jobs")).resolve()
 EXECUTOR = ThreadPoolExecutor(max_workers=int(os.getenv("MAX_CONCURRENT_JOBS", "1")))
@@ -264,7 +265,7 @@ def run_job(job_id: str) -> None:
         log.info("Job started (attempt %s)", job["resume_count"] + 1)
         try:
             payload = {**job["request"], "job_id": job_id, "output_dir": str(job_dir(job_id))}
-            ContentFlow().kickoff({"crewai_trigger_payload": payload})
+            ContentFlow(runtime=db_runtime()).kickoff({"crewai_trigger_payload": payload})
 
             gate = _waiting_gate(repository.get_steps(job_id))
             if gate:
