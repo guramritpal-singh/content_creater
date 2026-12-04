@@ -8,7 +8,7 @@ from content_creater_flow.config import credentials, pipeline
 from content_creater_flow.publish import oauth
 from content_creater_flow.publish.types import CATALOG
 from content_creater_flow.media.visuals.own import OwnFootageProvider, scan
-from content_creater_flow.persistence import repository
+from content_creater_flow.persistence import overrides as stored_overrides
 
 settings_router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -73,16 +73,16 @@ def save_visuals(values: dict) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     changed = _differences(values, file_visuals)
     if changed:
-        repository.set_setting(pipeline.OVERRIDES_KEY, {"visuals": changed})
+        stored_overrides.save({"visuals": changed})
     else:
-        repository.delete_setting(pipeline.OVERRIDES_KEY)
+        stored_overrides.clear()
     return _view()
 
 
 @settings_router.delete("/pipeline/visuals")
 def reset_visuals() -> dict:
     """Forget the saved overrides, so pipeline.yaml applies again."""
-    repository.delete_setting(pipeline.OVERRIDES_KEY)
+    stored_overrides.clear()
     return _view()
 
 

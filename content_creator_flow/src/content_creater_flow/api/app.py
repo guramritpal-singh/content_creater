@@ -18,7 +18,7 @@ from content_creater_flow.api.settings import settings_router
 from content_creater_flow.config import credentials
 from content_creater_flow.jobs import service
 from content_creater_flow.publish import service as publishing
-from content_creater_flow.persistence import engine
+from content_creater_flow.persistence import engine, overrides
 
 
 log = logging.getLogger(__name__)
@@ -30,6 +30,7 @@ async def lifespan(_: FastAPI):
     # Connect first so a bad DATABASE_URL stops startup with a clear error.
     engine.get_engine()
     log.info("Database: %s", engine.describe())
+    overrides.install()  # saved pipeline settings come from the database
     try:
         credentials.load_into_environ()  # keys saved from the dashboard, decrypted into memory
     except Exception as exc:  # noqa: BLE001 - the app still starts; keys from .env keep working

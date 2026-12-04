@@ -4,12 +4,13 @@ import sys
 from content_creater_flow import logs
 from content_creater_flow.config import credentials
 from content_creater_flow.jobs import JobRequest, service
-from content_creater_flow.persistence import engine
+from content_creater_flow.persistence import engine, overrides
 
 
 def _run_and_report(job_id: str) -> dict:
     """Run a job in this process (no server needed) and print how it ended."""
     logs.configure()
+    overrides.install()
     try:
         credentials.load_into_environ()
     except Exception:  # noqa: BLE001 - keys from .env still work

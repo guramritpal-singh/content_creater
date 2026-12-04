@@ -83,9 +83,9 @@ def test_a_bad_file_is_reported_not_raised(client, yaml_file):
 
 
 def test_an_override_that_no_longer_fits_the_file_fails_clearly(client, yaml_file):
-    from content_creater_flow.persistence import repository
+    from content_creater_flow.persistence import overrides
 
-    repository.set_setting(pipeline.OVERRIDES_KEY, {"visuals": {"concurrency": 99}})
+    overrides.save({"visuals": {"concurrency": 99}})
     with pytest.raises(pipeline.SettingsError, match="concurrency"):
         pipeline.load_settings()
 

@@ -8,7 +8,7 @@ from content_creater_flow.api.app import create_app
 from content_creater_flow.crews.content_crew.content_crew import ContentCrew
 from content_creater_flow.jobs import service
 from content_creater_flow.models import Scene, Storyboard
-from content_creater_flow.persistence import engine
+from content_creater_flow.persistence import engine, overrides
 from content_creater_flow.media import studio as production
 
 STORYBOARD = Storyboard(
@@ -86,6 +86,7 @@ def database(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "JOBS_DIR", tmp_path / "jobs")
     monkeypatch.delenv("API_KEY", raising=False)
     engine.configure(f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
+    overrides.install()
     yield tmp_path / "test.db"
     engine.get_engine().dispose()
 
