@@ -87,13 +87,24 @@ class ContentCrew:
             verbose=True,
         )
 
+    def _task_for(self, step: str) -> Task:
+        """The step's task, ready to run. A {revision_notes} placeholder is added at the end of its prompt:
+        empty on a first attempt, and the problems found plus the earlier attempt on a revision. It is
+        filled in as an input value, so braces in the notes (a storyboard's JSON) are left alone."""
+        task = next(t for t in self.crew().tasks if t.name == STEP_TASKS[step])
+        if "{revision_notes}" not in task.description:
+            task.description = f"{task.description}\n\n{{revision_notes}}"
+        return task
+
     def run_step(self, step: str, inputs: dict):
         """Run one step as its own one-agent crew and return its TaskOutput.
 
         Earlier steps' outputs come in through `inputs` ({research}, {script}, {storyboard}),
-        so any step can be re-run alone from saved checkpoints.
+        so any step can be re-run alone from saved checkpoints. `revision_notes` (optional) asks the
+        agent to fix problems found in an earlier attempt.
         """
-        task = next(t for t in self.crew().tasks if t.name == STEP_TASKS[step])
+        task = self._task_for(step)
+        inputs = {"revision_notes": "", **inputs}
         single = Crew(
             agents=[task.agent],
             tasks=[task],
