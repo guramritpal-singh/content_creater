@@ -1,6 +1,6 @@
 """The content workflow, checkpointed step by step.
 
-Every step saves its output to the database when it finishes. Running the flow again for
+Every step saves its output (through the runtime's checkpoint store) when it finishes. Running the flow again for
 the same job skips steps already done and continues from the first unfinished one, which
 is how a job resumes after a failure (for example in the voiceover step).
 """
@@ -15,9 +15,9 @@ from crewai.flow import Flow, listen, start
 
 from content_creater_flow.crews.content_crew.content_crew import ContentCrew
 from content_creater_flow.models import Storyboard
-from content_creater_flow.persistence import repository
 from content_creater_flow.media.studio import produce
-from content_creater_flow.services.progress import Progress
+from content_creater_flow.ports import Runtime, memory_runtime
+from content_creater_flow.services.progress import plan_steps
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +48,12 @@ class ContentState(BaseModel):
 
 
 class ContentFlow(Flow[ContentState]):
+    """`runtime` says where progress and checkpoints go (the web backend passes database-backed
+    ones). Without it everything is kept in memory, which is enough to run the engine alone."""
+
+    def __init__(self, runtime: Runtime | None = None, **kwargs):
+        super().__init__(**kwargs)
+        self._runtime = runtime
 
     @start()
     def plan_content(self, crewai_trigger_payload: dict = None):
@@ -65,8 +71,12 @@ class ContentFlow(Flow[ContentState]):
         s.require_approval = bool(payload.get("require_approval", False)) and (
             s.voiceover or s.make_video
         )
+        if self._runtime is None:
+            self._runtime = memory_runtime(
+                plan_steps(s.voiceover, s.make_video, s.require_approval, bool(payload.get("require_video_approval")), s.visuals)
+            )
         self._load_checkpoints()
-        restored = [key for key in STEP_FIELDS if repository.get_artifact(s.job_id, key) is not None]
+        restored = [key for key in STEP_FIELDS if self._runtime.checkpoints.get(s.job_id, key) is not None]
         log.info(
             "Workflow planned: %r for %r, %s min; checkpoints already saved: %s",
             s.topic, s.audience, s.duration_minutes, ", ".join(restored) or "none",
@@ -102,7 +112,7 @@ class ContentFlow(Flow[ContentState]):
 
     @listen(save_content)
     def produce_media(self):
-        progress = Progress(self.state.job_id)
+        progress = self._runtime.progress(self.state.job_id)
         if self.state.require_approval and not progress.is_done("review"):
             log.info("Draft is ready; waiting for your approval before voiceover and video")
             progress.start("review")  # the job runner sees a waiting gate and pauses the job
@@ -124,7 +134,7 @@ class ContentFlow(Flow[ContentState]):
     def _load_checkpoints(self) -> None:
         """Restore the outputs of steps finished by an earlier attempt."""
         for key, field in STEP_FIELDS.items():
-            saved = repository.get_artifact(self.state.job_id, key)
+            saved = self._runtime.checkpoints.get(self.state.job_id, key)
             if saved is None:
                 continue
             setattr(
@@ -134,8 +144,8 @@ class ContentFlow(Flow[ContentState]):
             )
 
     def _is_done(self, key: str) -> bool:
-        progress = Progress(self.state.job_id)
-        return progress.is_done(key) and repository.get_artifact(self.state.job_id, key) is not None
+        progress = self._runtime.progress(self.state.job_id)
+        return progress.is_done(key) and self._runtime.checkpoints.get(self.state.job_id, key) is not None
 
     def _crew_inputs(self) -> dict:
         s = self.state
@@ -154,7 +164,7 @@ class ContentFlow(Flow[ContentState]):
             log.info("%s: skipped, already done in an earlier attempt (saved checkpoint)", key)
             return
 
-        progress = Progress(self.state.job_id)
+        progress = self._runtime.progress(self.state.job_id)
         progress.start(key)
         inputs = self._crew_inputs()
         log.info(
@@ -173,6 +183,6 @@ class ContentFlow(Flow[ContentState]):
             value = output.raw
             setattr(self.state, STEP_FIELDS[key], value)
 
-        repository.save_artifact(self.state.job_id, key, value)
+        self._runtime.checkpoints.save(self.state.job_id, key, value)
         log.info("%s: agent answered with %d chars in %.1fs; saved as a checkpoint", key, len(value), time.monotonic() - started)
         progress.done(key)

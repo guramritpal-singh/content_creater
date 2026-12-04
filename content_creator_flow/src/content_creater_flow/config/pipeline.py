@@ -3,14 +3,17 @@
 Read from config/pipeline.yaml on every job, so edits apply to the next run with no restart.
 Set PIPELINE_CONFIG to use a file somewhere else. A missing file means all defaults.
 
-Values saved from the dashboard's Settings page are kept in the database and laid over the file,
-so the file stays untouched. Only the `visuals` section can be overridden this way.
+Values saved from the dashboard's Settings page are laid over the file, so the file stays untouched.
+Where they are stored is not this module's business: whoever runs the engine registers an
+"overrides source" with set_overrides_source(). With none registered, only the file applies.
+Only the `visuals` section can be overridden this way.
 """
 
 import logging
 
 import os
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
@@ -19,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 log = logging.getLogger(__name__)
 
-OVERRIDES_KEY = "pipeline_overrides"
+_overrides_source: Callable[[], dict | None] | None = None
 OVERRIDABLE = ("visuals",)  # the sections the dashboard may change
 DEFAULT_FILE = Path(__file__).with_name("pipeline.yaml")
 _HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -186,12 +189,18 @@ def read_file() -> dict:
     return raw
 
 
-def saved_overrides() -> dict:
-    """What was saved from the dashboard. An unreachable database means no overrides."""
-    try:
-        from content_creater_flow.persistence import repository
+def set_overrides_source(source: Callable[[], dict | None] | None) -> None:
+    """Register where saved overrides come from (None removes it)."""
+    global _overrides_source
+    _overrides_source = source
 
-        data = repository.get_setting(OVERRIDES_KEY)
+
+def saved_overrides() -> dict:
+    """What was saved from the dashboard. No source, or one that fails, means no overrides."""
+    if _overrides_source is None:
+        return {}
+    try:
+        data = _overrides_source()
     except Exception as exc:  # noqa: BLE001 - settings must still load without a database
         log.warning("Could not read the saved settings (%s: %s); using the file only", type(exc).__name__, exc)
         return {}

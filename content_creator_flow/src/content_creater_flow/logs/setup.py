@@ -18,6 +18,8 @@ from pathlib import Path
 from content_creater_flow.logs.context import current_job_id
 
 ROOT = "content_creater_flow"
+_NAMESPACES = [ROOT]  # logger names whose lines are handled here; other packages add theirs
+_handlers: list[logging.Handler] = []
 LOG_FILE_NAME = "job.log"
 _FORMAT = "%(asctime)s %(levelname)-7s [%(job_id)s] %(short_name)s: %(message)s"
 _DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -57,7 +59,9 @@ class JobIdFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         record.job_id = getattr(record, "job_id", None) or current_job_id() or "-"
-        record.short_name = record.name.removeprefix(f"{ROOT}.")
+        record.short_name = next(
+            (record.name[len(ns) + 1 :] for ns in _NAMESPACES if record.name.startswith(ns + ".")), record.name
+        )
         return True
 
 
@@ -110,22 +114,34 @@ class JobFileHandler(logging.Handler):
             self.handleError(record)
 
 
-def configure(level: str | None = None) -> None:
-    """Set up logging for this package. Safe to call again; it only updates the level."""
-    logger = logging.getLogger(ROOT)
-    logger.setLevel((level or os.getenv("LOG_LEVEL") or "INFO").upper())
+def _attach(logger: logging.Logger, level: str) -> None:
+    logger.setLevel(level)
     logger.propagate = False  # we own our handlers, so lines are not printed twice
-    if getattr(logger, "_configured", False):
-        return
+    for handler in _handlers:
+        if handler not in logger.handlers:
+            logger.addHandler(handler)
 
-    console = logging.StreamHandler(sys.stderr)
-    console.setFormatter(SafeFormatter(console_encoding=getattr(sys.stderr, "encoding", None) or "utf-8"))
-    console.addFilter(JobIdFilter())
 
-    files = JobFileHandler()
-    files.setFormatter(SafeFormatter())
-    files.addFilter(JobIdFilter())
+def add_namespace(name: str) -> None:
+    """Handle the loggers under `name` the same way as this package's own (same format, job logs)."""
+    if name not in _NAMESPACES:
+        _NAMESPACES.append(name)
+        if _handlers:  # logging is already set up: bring the new package in
+            _attach(logging.getLogger(name), logging.getLogger(ROOT).level and logging.getLevelName(logging.getLogger(ROOT).level))
 
-    logger.addHandler(console)
-    logger.addHandler(files)
-    logger._configured = True  # type: ignore[attr-defined]
+
+def configure(level: str | None = None) -> None:
+    """Set up logging for the engine and any package that joined with add_namespace(). Safe to call
+    again; it only updates the level."""
+    chosen = (level or os.getenv("LOG_LEVEL") or "INFO").upper()
+    if not _handlers:
+        console = logging.StreamHandler(sys.stderr)
+        console.setFormatter(SafeFormatter(console_encoding=getattr(sys.stderr, "encoding", None) or "utf-8"))
+        console.addFilter(JobIdFilter())
+
+        files = JobFileHandler()
+        files.setFormatter(SafeFormatter())
+        files.addFilter(JobIdFilter())
+        _handlers.extend([console, files])
+    for namespace in _NAMESPACES:
+        _attach(logging.getLogger(namespace), chosen)

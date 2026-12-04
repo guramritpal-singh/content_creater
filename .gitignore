@@ -1,2 +1,9 @@
 .DS_Store
 Thumbs.db
+.venv/
+__pycache__/
+.pytest_cache/
+
+# IDE settings (PyCharm / JetBrains)
+.idea/
+*.iml

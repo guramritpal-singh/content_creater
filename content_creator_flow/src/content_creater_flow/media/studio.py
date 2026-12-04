@@ -11,7 +11,7 @@ from pathlib import Path
 
 from content_creater_flow.config.pipeline import SettingsError, load_settings
 from content_creater_flow.models import Storyboard
-from content_creater_flow.services.progress import Progress
+from content_creater_flow.ports import ProgressSink
 from content_creater_flow.media.audio.elevenlabs import synthesize
 from content_creater_flow.media.video.assemble import assemble_video
 from content_creater_flow.media.visuals import generate_visuals, load_all
@@ -25,7 +25,7 @@ def _already_made(path: Path) -> bool:
 
 
 def _prepare_visuals(
-    folder: Path, storyboard: Storyboard, settings, mode: str, progress: Progress
+    folder: Path, storyboard: Storyboard, settings, mode: str, progress: ProgressSink
 ) -> dict:
     """Each scene's picture or clip, ready for the video step.
 
@@ -64,7 +64,7 @@ def produce(
     storyboard: Storyboard,
     voiceover: bool,
     make_video: bool,
-    progress: Progress,
+    progress: ProgressSink,
     visuals_mode: str = "plain",
 ) -> None:
     audio_dir = out_dir / "audio"

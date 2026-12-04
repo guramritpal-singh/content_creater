@@ -1,0 +1,45 @@
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from content_creater_backend.api.app import create_app
+from content_creater_backend.jobs import service
+from content_creater_flow.media import studio as production  # noqa: F401
+from content_creater_flow.testing import STORYBOARD, Fakes, install_fakes  # noqa: F401 - re-exported for the tests
+from content_creater_backend.persistence import engine, overrides
+
+@pytest.fixture
+def fakes(monkeypatch) -> Fakes:
+    return install_fakes(monkeypatch)
+
+
+@pytest.fixture(autouse=True)
+def database(tmp_path, monkeypatch):
+    """A fresh SQLite database and jobs folder per test."""
+    monkeypatch.setattr(service, "JOBS_DIR", tmp_path / "jobs")
+    monkeypatch.delenv("API_KEY", raising=False)
+    engine.configure(f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
+    overrides.install()
+    yield tmp_path / "test.db"
+    engine.get_engine().dispose()
+
+
+@pytest.fixture
+def client(fakes):
+    with TestClient(create_app()) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def wait_for(client):
+    def _wait(job_id: str, *statuses: str) -> dict:
+        job = {}
+        for _ in range(200):
+            job = client.get(f"/jobs/{job_id}").json()
+            if job["status"] in statuses:
+                return job
+            time.sleep(0.05)
+        raise AssertionError(f"job stayed {job.get('status')}, wanted {statuses}")
+
+    return _wait
