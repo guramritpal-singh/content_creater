@@ -2,7 +2,7 @@
 
 REST API for starting and tracking YouTube content jobs. A job runs the full pipeline: research, script, storyboard, packaging, then optional voiceover and video.
 
-- **Source:** `src/content_creater_flow/api/` (`routes.py` endpoints, `jobs.py` job logic, `schemas.py` payloads, `security.py` auth)
+- **Source:** `src/content_creater_backend/api/` (`routes.py` and the other routers for the endpoints, `../jobs/` for the job logic, `security.py` for auth)
 - **Start:** `uv run serve` (default `http://127.0.0.1:8000`)
 - **Interactive docs:** `GET /docs` (Swagger UI) and `GET /openapi.json`
 - **Format:** JSON requests and responses, except file downloads.

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 
+from content_creater_backend import paths
 from content_creater_backend.persistence import repository
 
 log = logging.getLogger(__name__)
@@ -46,8 +47,7 @@ class CredentialError(Exception):
 
 
 def _key_file() -> Path:
-    jobs_dir = Path(os.getenv("JOBS_DIR", "output/jobs")).resolve()
-    return jobs_dir.parent / "credentials.key"
+    return paths.data_dir() / "credentials.key"
 
 
 def _fernet() -> Fernet:

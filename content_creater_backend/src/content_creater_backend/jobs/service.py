@@ -10,6 +10,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from content_creater_backend import paths
 from content_creater_flow import logs
 from content_creater_flow.config.pipeline import SettingsError, load_settings
 from content_creater_flow.flows import ContentFlow
@@ -20,7 +21,7 @@ from content_creater_flow.services import cancel
 from content_creater_backend.persistence.progress import DbProgress as Progress, db_runtime
 from content_creater_flow.services.progress import GATES, labelled_steps, plan_steps
 
-JOBS_DIR = Path(os.getenv("JOBS_DIR", "output/jobs")).resolve()
+JOBS_DIR = paths.jobs_dir()
 EXECUTOR = ThreadPoolExecutor(max_workers=int(os.getenv("MAX_CONCURRENT_JOBS", "1")))
 log = logging.getLogger(__name__)
 

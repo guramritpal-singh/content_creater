@@ -1,4 +1,8 @@
-# Content Creator Flow
+# Content Creator Backend
+
+The web operations layer: the REST API, the job queue, the database and publishing. It runs the
+[engine](../content_creator_flow) (`content_creater_flow`: CrewAI crews and flow, LLM access, the media
+pipeline) as a service and keeps its state.
 
 Generates YouTube content from a topic: research, script, storyboard, title/description/tags, an
 optional voiceover (ElevenLabs) and an optional rendered video (ffmpeg). Built on
@@ -6,12 +10,16 @@ optional voiceover (ElevenLabs) and an optional rendered video (ffmpeg). Built o
 
 ## Quick start
 
-Requires Python 3.10 to 3.13 and [uv](https://docs.astral.sh/uv/).
+Requires Python 3.10 to 3.13 and [uv](https://docs.astral.sh/uv/). The two Python projects share one
+environment (a uv workspace at the repo root), so you can run these from the repo root or from here:
 
 ```bash
-uv sync                 # install dependencies
+uv sync                 # install dependencies for both projects
 uv run serve            # start the API on http://127.0.0.1:8000  (docs at /docs)
 ```
+
+The `.env` file and the `output/` folder (jobs, the local SQLite file, the encryption key) live in this
+folder, wherever you start the server from.
 
 **LLM:** with no `ANTHROPIC_API_KEY`, the agents use your logged-in
 [Claude Code](https://claude.com/claude-code) CLI (your Claude plan). Set the key to use the API
@@ -55,40 +63,38 @@ Full endpoint, payload and settings reference: [docs/API.md](docs/API.md).
 | `uv run run_with_trigger '{"topic": "..."}'` | Run the flow once with a JSON payload |
 | `uv run resume <job_id>` | Continue a failed job from the step that failed |
 | `uv run plot` | Write an HTML diagram of the flow |
-| `uv run pytest` | Run the tests (no LLM or network calls) |
+| `uv run pytest` | Run this project's tests (no LLM or network calls); run it from this folder |
 
 ## Project layout
 
 ```
-src/content_creater_flow/
-├── main.py             shim so `crewai run` finds kickoff()
+src/content_creater_backend/
 ├── api/                REST API
-│   ├── app.py            FastAPI app and error handling
-│   ├── routes.py         the endpoints
-│   ├── schemas.py        request payloads
+│   ├── app.py            FastAPI app, startup and error handling
+│   ├── routes.py         job, pipeline and brief endpoints
+│   ├── settings.py       settings, API keys and connectors
+│   ├── chats.py          saved planning chats
+│   ├── publish.py        publishing endpoints and the sign-in callback
 │   ├── security.py       X-API-Key check
-│   ├── jobs.py           job store, runner, approve/reject (no HTTP code)
 │   └── server.py         `serve` entry point (uvicorn)
-├── cli/commands.py     kickoff, run_with_trigger, resume, plot
-├── brief/              the chat assistant that turns an idea into a job request
-├── logs/               per-job logging: job context, job.log files, secret redaction
-├── jobs/               job lifecycle: create, run, approve, reject, resume (no HTTP)
-├── flows/              the CrewAI Flow; every step is checkpointed
-├── crews/content_crew/ agents and tasks (config/*.yaml)
-├── llm/                picks the Anthropic API or the Claude Code CLI
-├── persistence/        database: schema, engine, JDBC URL parsing, repository
-├── media/              the production layer: studio.py (orchestrates), audio/ (ElevenLabs),
-│                       visuals/ (stock, fal.ai, Replicate, fallbacks), video/ (ffmpeg assembly)
+├── jobs/               job lifecycle: create, run, approve, reject, stop, resume (no HTTP)
+├── persistence/        database: schema, engine, JDBC URL parsing, repository,
+│                       and the runtime (progress, checkpoints, saved settings) handed to the engine
 ├── publish/            publishing finished videos to platforms (YouTube; TikTok and Instagram later)
-├── services/           step progress tracking
-├── models/             Scene and Storyboard
-└── tools/              CrewAI tools agents can call (none yet)
-tests/                  pytest suite
+├── brief/              the chat assistant that turns an idea into a job request
+├── credentials.py      API keys and connector secrets, encrypted in the database
+├── overview.py         the pipeline description shown on the dashboard
+├── paths.py            where the data folder is (next to this project, not the current directory)
+├── cli/commands.py     kickoff, run_with_trigger, resume, plot
+└── main.py             the same commands, for `crewai run`-style entry
+tests/                  pytest suite (195 tests, no LLM or network calls)
 docs/API.md             API reference
 ```
 
-Dependencies point one way: `api` and `cli` call `jobs`, which runs `flows`; flows use `crews`,
-`media`, `services`, `llm` and `persistence`. Nothing in the lower layers imports `api` or `cli`.
+The engine lives in `../content_creator_flow` and knows nothing about this project. This project gives
+it a database-backed runtime (`persistence/progress.py`): step progress, saved checkpoints and saved
+pipeline settings. Dependencies point one way: `api` and `cli` call `jobs`, which runs the engine's
+flow; `publish`, `brief` and `jobs` use `persistence`. Nothing in the engine imports this package.
 
 ## How a job runs
 

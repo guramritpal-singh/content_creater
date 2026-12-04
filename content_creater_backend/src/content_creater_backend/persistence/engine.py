@@ -5,6 +5,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 
+from content_creater_backend import paths
 from content_creater_backend.persistence.schema import metadata
 from content_creater_backend.persistence.url import to_sqlalchemy_url
 
@@ -14,8 +15,7 @@ _lock = threading.Lock()
 
 def default_url() -> str:
     """Local SQLite file next to the jobs folder, used when DATABASE_URL is not set."""
-    jobs_dir = Path(os.getenv("JOBS_DIR", "output/jobs")).resolve()
-    return f"sqlite:///{(jobs_dir.parent / 'content_flow.db').as_posix()}"
+    return f"sqlite:///{(paths.data_dir() / 'content_flow.db').as_posix()}"
 
 
 def _build(url: str) -> Engine:
