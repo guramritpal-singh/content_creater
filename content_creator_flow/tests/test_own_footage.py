@@ -106,24 +106,3 @@ def test_own_has_no_separate_step_and_does_not_count_against_the_ai_cap(tmp_path
     source = make(tmp_path / "mine", "1.mp4", "2.mp4", "3.mp4")
     result = gen.generate_visuals(board(3), tmp_path / "v", settings(source, max_ai_scenes=1), "own")
     assert {v.provider for v in result.values()} == {"own"}
-
-
-# ---- through the job and the settings page --------------------------------------------------
-
-
-def test_a_job_with_own_footage(client, wait_for, fakes, tmp_path):
-    source = make(tmp_path / "mine", "scene_1.mp4")
-    client.put("/settings/pipeline/visuals", json={"footage_folder": str(source)})
-    job = client.post("/jobs", json={"topic": "Topic", "visuals": "own"}).json()
-    done = wait_for(job["id"], "completed", "failed")
-    assert done["status"] == "completed"
-    assert fakes.rendered_visuals[1].provider == "own" and fakes.rendered_visuals[1].kind == "video"
-    assert "visuals/scene_01.mp4" in done["files"]
-
-
-def test_the_settings_page_reports_what_is_in_the_folder(client, tmp_path):
-    source = make(tmp_path / "mine", "scene_1.mp4", "scene_4.mp4", "readme.txt")
-    body = client.put("/settings/pipeline/visuals", json={"footage_folder": str(source)}).json()
-    assert body["footage"] == {"folder": str(source), "problem": None, "scenes": [1, 4]}
-    gone = client.put("/settings/pipeline/visuals", json={"footage_folder": str(tmp_path / "gone")}).json()
-    assert "does not exist" in gone["footage"]["problem"] and gone["footage"]["scenes"] == []

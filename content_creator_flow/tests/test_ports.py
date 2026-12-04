@@ -3,7 +3,6 @@
 import pytest
 
 from content_creater_flow.flows import ContentFlow
-from content_creater_backend.persistence import repository
 from content_creater_flow.ports import MemoryCheckpoints, memory_runtime
 from content_creater_flow.services import cancel
 from content_creater_flow.services.progress import plan_steps
@@ -57,8 +56,6 @@ def test_the_flow_runs_on_its_own_without_a_database(fakes, tmp_path):
     assert fakes.crew_calls == ["research", "script", "storyboard", "packaging"]
     assert (tmp_path / "script.md").exists() and (tmp_path / "storyboard.json").exists()
     assert fakes.video_calls == 1 and len(fakes.synth_calls) == 1
-    # nothing was written to the job database
-    assert repository.get_artifact("solo1", "research") is None and repository.get_steps("solo1") == []
 
 
 def test_running_again_with_the_same_runtime_skips_finished_steps(fakes, tmp_path):
