@@ -51,8 +51,36 @@ def test_duckduckgo_results_are_read_from_title_href_and_body():
 
 
 def test_a_duckduckgo_failure_becomes_a_readable_search_error():
+    fake = FakeDDGS(error=RuntimeError("rate limited"))
     with pytest.raises(SearchError, match="not available right now"):
-        DuckDuckGoProvider(lambda: FakeDDGS(error=RuntimeError("rate limited"))).search("x")
+        DuckDuckGoProvider(lambda: fake, pause=0).search("x")
+    assert len(fake.queries) == 3  # it tried three times before giving up
+
+
+class FlakyDDGS(FakeDDGS):
+    """Fails the first `failures` times, as DuckDuckGo does, then answers."""
+
+    def __init__(self, failures, rows):
+        super().__init__(rows)
+        self.failures = failures
+
+    def text(self, query, max_results=5):
+        self.queries.append((query, max_results))
+        if len(self.queries) <= self.failures:
+            raise RuntimeError("No results found.")
+        return self.rows
+
+
+def test_a_search_that_fails_once_is_tried_again_and_works():
+    fake = FlakyDDGS(1, [{"title": "Sky", "href": "https://a.example/sky", "body": "b"}])
+    assert DuckDuckGoProvider(lambda: fake, pause=0).search("q") == [SearchResult("Sky", "https://a.example/sky", "b")]
+    assert len(fake.queries) == 2
+
+
+def test_a_query_that_never_finds_anything_is_an_empty_answer_not_an_outage():
+    fake = FlakyDDGS(99, [])
+    assert DuckDuckGoProvider(lambda: fake, pause=0).search("q") == []  # the agent is told to try other words
+    assert len(fake.queries) == 3
 
 
 def test_tavily_sends_the_key_as_a_bearer_header_and_reads_the_results():

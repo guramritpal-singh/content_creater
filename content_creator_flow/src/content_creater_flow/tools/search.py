@@ -7,6 +7,7 @@
 
 import logging
 import os
+import time
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -42,19 +43,31 @@ def _ddgs():
 
 
 class DuckDuckGoProvider:
-    """DuckDuckGo through the `ddgs` library. No key needed, but it can be rate limited."""
+    """DuckDuckGo through the `ddgs` library. No key needed, but its answers are flaky: the same query can come back
+    with "No results found" once and work on the next try. So a failed search is tried again a couple of times."""
 
     name = "duckduckgo"
+    ATTEMPTS = 3
 
-    def __init__(self, ddgs_factory=None) -> None:
+    def __init__(self, ddgs_factory=None, pause: float = 1.0) -> None:
         self._factory = ddgs_factory or _ddgs
+        self._pause = pause
 
     def search(self, query: str, max_results: int = 5) -> list[SearchResult]:
-        try:
-            rows = self._factory().text(query, max_results=max_results)
-        except Exception as exc:  # noqa: BLE001 - the library raises many kinds of errors
-            log.warning("DuckDuckGo search failed: %s: %s", type(exc).__name__, exc)
-            raise SearchError("The web search is not available right now. Try again, or write from what you know.") from exc
+        rows, last_error = None, None
+        for attempt in range(1, self.ATTEMPTS + 1):
+            try:
+                rows = self._factory().text(query, max_results=max_results)
+            except Exception as exc:  # noqa: BLE001 - the library raises many kinds of errors
+                last_error = exc
+                log.warning("DuckDuckGo search failed (try %d of %d): %s: %s", attempt, self.ATTEMPTS, type(exc).__name__, exc)
+                if attempt < self.ATTEMPTS:
+                    time.sleep(self._pause)
+                continue
+            if rows:
+                break
+        if not rows and last_error is not None and "no results" not in str(last_error).lower():
+            raise SearchError("The web search is not available right now. Try again, or write from what you know.") from last_error
         return [
             SearchResult(
                 title=(row.get("title") or "").strip(),
