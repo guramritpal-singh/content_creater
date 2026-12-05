@@ -82,12 +82,12 @@ def test_a_complete_run_tells_the_whole_story(client, wait_for):
 
     for expected in (
         "Job created: topic='Story test'",
-        "steps: research > script > storyboard > packaging > voiceover > video",
+        "steps: plan > research > factcheck > script > storyboard > packaging > thumbnail > crosscheck > voiceover > video",
         "Job started (attempt 1)",
         "Workflow planned:",
         "research: started (attempt 1)",
-        "research: asking the research agent",
-        "research: agent answered with",
+        "research: asking the research team (topic, data, myths) at the same time",
+        "research: the team answered with",
         "research: done after",
         "Voiceover scene 1 of 1",
         "Voiceover finished",
@@ -97,9 +97,11 @@ def test_a_complete_run_tells_the_whole_story(client, wait_for):
     ):
         assert expected in text, f"missing from the log: {expected}"
     # Step lines come in the order the work happened.
-    order = ["research: started", "script: started", "storyboard: started", "packaging: started", "voiceover: started", "video: started"]
+    order = ["research: started", "script: started", "voiceover: started", "video: started"]
     positions = [text.index(item) for item in order]
     assert positions == sorted(positions)
+    for made_with_the_script in ("storyboard: started", "packaging: started", "thumbnail: started"):  # in any order
+        assert text.index("script: started") < text.index(made_with_the_script) < text.index("voiceover: started")
     assert all(f"[{job_id}]" in line for line in text.splitlines())
 
 

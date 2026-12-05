@@ -44,7 +44,7 @@ def test_a_stopped_job_resumes_without_repeating_finished_steps(client, wait_for
     assert client.post(f"/jobs/{job_id}/resume").status_code == 200
     job = wait_for(job_id, "completed", "failed")
     assert job["status"] == "completed"
-    assert fakes.crew_calls == ["research", "script", "storyboard", "packaging"]  # none repeated
+    assert fakes.in_order() == ["research", "script", "storyboard", "packaging", "thumbnail"]  # none repeated
     assert job["resume_count"] == 1
 
 
@@ -56,7 +56,7 @@ def test_a_job_waiting_for_approval_stops_at_once_and_can_resume_to_the_same_pau
     assert not fakes.synth_calls
     client.post(f"/jobs/{job_id}/resume")
     again = wait_for(job_id, "awaiting_approval", "failed")
-    assert again["awaiting_step"] == "review" and fakes.crew_calls == ["research", "script", "storyboard", "packaging"]
+    assert again["awaiting_step"] == "review" and fakes.in_order() == ["research", "script", "storyboard", "packaging", "thumbnail"]
 
 
 def test_a_queued_job_stops_before_it_ever_runs(client, fakes):

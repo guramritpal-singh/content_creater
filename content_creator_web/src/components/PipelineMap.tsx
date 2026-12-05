@@ -5,10 +5,14 @@ import type { CrewAgent, PipelineOverview, CrewTask, NodeKind, PipelineNode } fr
 
 const ICONS: Record<string, string> = {
   brief: "📝",
+  plan: "🧭",
   research: "🔎",
+  factcheck: "✅",
   script: "✍️",
   storyboard: "🎬",
   packaging: "📦",
+  thumbnail: "🖼️",
+  crosscheck: "🧐",
   review: "👤",
   voiceover: "🎙️",
   audio_review: "🎧",
@@ -44,10 +48,14 @@ const KIND_TAG: Record<NodeKind, string> = {
 /** What a step hands to the next one, shown on the arrow between them. */
 const FLOWS: Record<string, string> = {
   brief: "topic · audience · length · specifics",
+  plan: "who researches what",
   research: "research brief",
+  factcheck: "checked research brief",
   script: "narration script",
   storyboard: "storyboard (scenes)",
   packaging: "title, description, tags",
+  thumbnail: "thumbnail concept",
+  crosscheck: "reviewed package",
   review: "your decision",
   voiceover: "narration audio",
   audio_review: "your decision",

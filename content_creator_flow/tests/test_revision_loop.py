@@ -3,7 +3,7 @@
 import pytest
 
 from content_creater_flow import settings
-from content_creater_flow.crews.content_crew.content_crew import ContentCrew
+from content_creater_flow.crews.content_crew.content_crew import STEP_TASKS, ContentCrew
 from content_creater_flow.flows import ContentFlow
 from content_creater_flow.models import Scene, Storyboard
 from content_creater_flow.ports import memory_runtime
@@ -129,7 +129,7 @@ def test_the_revision_limit_is_read_safely(monkeypatch, value, expected):
 
 def test_every_step_prompt_gets_one_revision_placeholder_at_the_end():
     crew = ContentCrew()
-    for step in ("research", "script", "storyboard", "packaging"):
+    for step in STEP_TASKS:  # every crew step, including the research team and the fact-checker
         description = crew._task_for(step).description
         assert description.rstrip().endswith("{revision_notes}") and description.count("{revision_notes}") == 1
         assert crew._task_for(step).description.count("{revision_notes}") == 1  # adding it twice does nothing

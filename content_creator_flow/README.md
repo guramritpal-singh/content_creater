@@ -1,13 +1,14 @@
 # Content Creator Engine
 
-The agentic part: CrewAI agents (research, script, storyboard, packaging) running on Claude. A topic goes in;
-a researched script, a storyboard (one entry per scene) and a title, description and tags come out. That is all
+The agentic part: CrewAI agents (a producer, a research team, a fact-checker, a scriptwriter, a scene director, a packager, a thumbnail designer and a reviewer) running on Claude. A topic goes in;
+a researched script, a storyboard (one entry per scene), a title, description and tags, and a thumbnail concept come out. That is all
 it does, which keeps it lean. Turning the storyboard into a voiceover and a video is the
 [media app](../content_creator_media)'s job, and the [backend](../content_creator_backend) runs the two in order.
 
 ```
 src/content_creater_flow/
-├── flows/      the CrewAI Flow: the four steps in order, with checkpoints
+├── flows/      the CrewAI Flow: plan, research, fact-check, script, storyboard + packaging + thumbnail, review, with checkpoints
+│               (research_team.py puts the researchers' sections together)
 ├── crews/      the agents and tasks (config/agents.yaml and tasks.yaml)
 ├── llm/        picks the Anthropic API or the local Claude Code CLI
 ├── checks.py   plain-code checks on what the agents write (length, scenes, title, cited links)
@@ -75,6 +76,55 @@ itself, because CrewAI otherwise judges tool support by the name: a name it does
 Tested with the gateway's stand-in CLI only: how a real Claude follows the protocol, how slow each call is
 (one CLI process per call), and the structured storyboard step (the gateway ignores `response_format`) are untested.
 
+### The research team and the fact-check
+
+The research step is run by three specialists **at the same time**, each on their own part, so it takes about as
+long as one of them:
+
+| Agent | Part of the brief | What they look for |
+|---|---|---|
+| Subject Researcher (`topic_researcher`) | Subject research | how and why it works: the mechanism, context, a good analogy |
+| Data Researcher (`data_researcher`) | Data and facts | numbers, dates and records, each with a named source |
+| Myth Buster (`myth_buster`) | Myths and audience questions | what viewers get wrong, and what they ask |
+
+Their sections are put together (in code, no extra model call) into one brief, with a `## Sources` list. Each
+section is also saved on its own. Each specialist has its own search budget (5 searches, 4 page reads), and they
+share one `sources.json`.
+
+Then the **fact-check** step runs. The Fact Checker (`fact_checker`) reads the whole brief, picks the claims that
+matter (at most 12), and marks each one `supported`, `unsupported` or `wrong`, with the section it came from and a
+fix. With web tools on, it can search to check them.
+- Claims that are not supported are sent back to the specialist who wrote them, with the problem and their own
+  earlier text, and only those specialists run again. Then the fact-checker looks once more.
+- `ENGINE_FACTCHECK_ROUNDS` sets how many times this can happen (default 1; `0` turns the whole step off and it
+  shows as skipped; at most 3).
+- Claims still doubtful at the end are not deleted: they are listed under `## Unverified: do not state these as
+  fact`, so the scriptwriter leaves them out.
+- If the fact-checker's answer cannot be read, the job goes on and the step says the research was not checked.
+- Jobs started before this existed have no saved parts, so their fact-check is skipped with a message.
+
+The cost is more model calls than one researcher: three in parallel, one fact-check, and one more call per
+specialist for each send-back. The parallel calls need a connection that can handle them (each call through the
+gateway starts its own `claude` process).
+
+### The producer, the production team and the reviewer
+
+See [FLOW.md](FLOW.md) for the whole flow. Three more parts sit around the research:
+
+- **Producer** (`ENGINE_PRODUCER`, on by default). First it plans: which of the three researchers this video needs
+  (at least one) and a short focus for each, and whether a fact-check is worth running. Later it reads the reviewer's
+  findings and decides what to send back, leaving out taste and what is not worth the cost. With it off, the whole
+  team always works and every finding is sent back to the piece it names.
+- **Production team.** After the script, the storyboard, the packaging and the thumbnail (`thumbnail_designer`) are made
+  at the same time. The packaging works from the script alone, so its chapter times are estimates.
+- **Reviewer** (`ENGINE_REVIEW_ROUNDS`, default 1; `0` turns it off, at most `3`). It reads the script, scenes, title and
+  thumbnail together and reports real problems, each naming the piece to change ("scene 4 has nothing to show").
+  The pieces the producer sends back are redone with the instruction as revision notes. A new script means the
+  storyboard, packaging and thumbnail are made again from it. What is still wrong afterwards is listed in `review.md`.
+
+These add model calls: one for the plan, one for the thumbnail, one for each review, one for each decision, plus the
+redone pieces. A job is therefore slower and costs more than before; turn the producer or the review off to trim it.
+
 ### Checking and revising
 
 After each step the flow checks the result with plain code, no model involved: the script's length against the
@@ -87,15 +137,16 @@ attempt still fails.
 
 ### Web research
 
-When the researcher can use tools it gets two: `web_search` and `read_web_page`.
+When tools are on, the three researchers and the fact-checker each get two: `web_search` and `read_web_page`.
 
 | Setting | Meaning |
 |---|---|
 | `ENGINE_TOOLS` | `auto` (default): tools only with `ANTHROPIC_API_KEY`, because through the Claude Code login the model calls tools through a fragile text loop. `on` or `off` forces it. |
+| `ENGINE_FACTCHECK_ROUNDS` | `1` (default) sends doubtful claims back once; `0` turns the fact-check off; at most `3` |
 | `SEARCH_PROVIDER` | `auto` (default), `duckduckgo` (no key; can be rate limited) or `tavily` |
 | `TAVILY_API_KEY` | with a key, `auto` searches with Tavily, which is built for agents |
 
-Limits and safety: 8 searches and 6 page reads per research step, and at most 16 rounds for the agent. Pages are
+Limits and safety: each researcher gets 5 searches and 4 page reads, the fact-checker 6 and 5, and at most 16 rounds per agent. Pages are
 read only if they are public `http`/`https` addresses on the standard ports. Localhost, private networks and
 cloud metadata addresses are refused, every redirect is checked again, and downloads are limited in size and
 time. Text from the web is handed to the agent marked as untrusted information. One gap remains: a site could

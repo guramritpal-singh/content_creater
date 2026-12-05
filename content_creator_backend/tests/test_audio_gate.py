@@ -56,11 +56,11 @@ def test_two_pauses_in_order_then_the_video(client, wait_for, fakes):
 
     assert client.post(f"/jobs/{job_id}/approve").status_code == 200
     job = wait_for(job_id, "completed", "failed")
-    assert set(statuses(job).values()) == {"done"}
+    assert set(statuses(job).values()) == {"done", "skipped"}  # skipped: the fact-check, which is off in tests
     assert fakes.video_calls == 1 and "video/final.mp4" in job["files"]
     assert job["awaiting_step"] is None
     # Neither the writing nor the voiceover was repeated.
-    assert fakes.crew_calls == ["research", "script", "storyboard", "packaging"]
+    assert fakes.in_order() == ["research", "script", "storyboard", "packaging", "thumbnail"]
     assert len(fakes.synth_calls) == 1
 
 

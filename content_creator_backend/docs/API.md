@@ -1,6 +1,6 @@
 # Content Flow API
 
-REST API for starting and tracking YouTube content jobs. A job runs the full pipeline: research, script, storyboard, packaging, then optional voiceover and video.
+REST API for starting and tracking YouTube content jobs. A job runs the full pipeline: research, fact-check, script, storyboard, packaging, then optional voiceover and video.
 
 - **Source:** `src/content_creater_backend/api/` (`routes.py` and the other routers for the endpoints, `../jobs/` for the job logic, `security.py` for auth)
 - **Start:** `uv run serve` (default `http://127.0.0.1:8000`)
@@ -105,7 +105,7 @@ Poll `GET /jobs/{id}` until the status is `completed`, `failed`, `cancelled` or 
     "started_at": null, "finished_at": null }
 ]
 ```
-(shortened; a job lists every planned step: `research`, `script`, `storyboard`, `packaging`, then `review`, `voiceover`, `video` as applicable.)
+(shortened; a job lists every planned step: `research`, `factcheck`, `script`, `storyboard`, `packaging`, then `review`, `voiceover`, `video` as applicable.)
 
 - Step `status` is `pending`, `running`, `done`, `skipped` or `failed`.
 - `attempts` counts how many times the step has started, so a resumed step shows 2 or more.
@@ -169,7 +169,7 @@ Describes the pipeline for display (the dashboard's **Pipeline** page): the agen
 {
   "llm": { "provider": "claude_cli", "label": "Claude via your Claude Code login", "model": "sonnet" },
   "agents": [
-    { "key": "researcher", "role": "YouTube Topic Researcher", "goal": "...", "backstory": "...", "tasks": ["research_task"] }
+    { "key": "topic_researcher", "role": "Subject Researcher", "goal": "...", "backstory": "...", "tasks": ["research_topic_task"] }
   ],
   "tasks": [
     { "key": "script_task", "step": "script", "agent": "scriptwriter", "description": "...", "expected_output": "...",
@@ -178,7 +178,9 @@ Describes the pipeline for display (the dashboard's **Pipeline** page): the agen
   ],
   "pipeline": [
     { "key": "brief", "kind": "input", "label": "Your brief" },
-    { "key": "research", "kind": "agent", "label": "Researching the topic", "agent": "researcher", "task": "research_task" },
+    { "key": "research", "kind": "agent", "label": "Researching the topic", "agent": "topic_researcher", "task": "research_topic_task",
+      "team": [ { "agent": "topic_researcher", "task": "research_topic_task" }, { "agent": "data_researcher", "task": "research_data_task" }, { "agent": "myth_buster", "task": "research_myths_task" } ] },
+    { "key": "factcheck", "kind": "agent", "label": "Fact-checking the research", "agent": "fact_checker", "task": "factcheck_task" },
     { "key": "review", "kind": "human", "optional": true },
     { "key": "voiceover", "kind": "service", "tool": "ElevenLabs", "optional": true, "settings": { "Voice ID": "...", "Model": "...", "API key": "set" } },
     { "key": "outputs", "kind": "output", "files": ["script.md", "..."] }
