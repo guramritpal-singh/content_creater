@@ -20,7 +20,9 @@ def test_the_engine_runs_from_a_json_payload_and_writes_its_files(no_env_file, f
     result = main.run()
 
     assert fakes.crew_calls == ["research", "script", "storyboard", "packaging"]
-    assert result["steps"] == {key: "done" for key in ("research", "script", "storyboard", "packaging")}
+    assert result["steps"] == {
+        "research": "done", "factcheck": "skipped", "script": "done", "storyboard": "done", "packaging": "done",
+    }
     assert (tmp_path / "out" / "script.md").exists() and (tmp_path / "out" / "storyboard.json").exists()
     shown = capsys.readouterr().out
     assert "Run cli1" in shown and "done" in shown and "packaging" in shown

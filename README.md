@@ -20,13 +20,13 @@ content_creator_flow   content_creator_media
 
 | Folder | Role | Stack |
 |---|---|---|
-| [`content_creator_flow/`](content_creator_flow) | **The writers (the engine).** Four AI agents turn a topic into a script, a storyboard and a title package. | Python 3.12, CrewAI |
+| [`content_creator_flow/`](content_creator_flow) | **The writers (the engine).** A research team, a fact-checker and three writing agents turn a topic into a script, a storyboard and a title package. | Python 3.12, CrewAI |
 | [`content_creator_media/`](content_creator_media) | **The production crew.** Turns the storyboard into a voiceover, visuals and the finished video. | Python 3.12, ffmpeg |
 | [`content_creator_backend/`](content_creator_backend) | **The conductor.** REST API, job queue, database, publishing. Runs the engine, then the media app. | FastAPI, SQLAlchemy |
 | [`content_creator_web/`](content_creator_web) | **The dashboard.** The screens you click. | Next.js, React, Tailwind |
 
 ### `content_creator_flow`: the writers
-- **Does:** takes a topic and uses four agents (research, script, storyboard, packaging) to produce a script, a storyboard (one entry per scene) and a title, description and tags.
+- **Does:** takes a topic and uses seven agents (three researchers, a fact-checker, then script, storyboard and packaging) to produce a script, a storyboard (one entry per scene) and a title, description and tags.
 - **Needs:** CrewAI and Claude. Nothing else.
 - **Doesn't:** make audio or video, serve a web API, or touch a database.
 - **On its own:** `uv run engine '{"topic": "..."}'`.

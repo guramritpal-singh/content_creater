@@ -3,15 +3,24 @@ from crewai.agents.agent_builder.base_agent import BaseAgent
 from crewai.project import CrewBase, agent, crew, task
 
 from content_creater_flow.llm import build_llm
-from content_creater_flow.models import Storyboard
+from content_creater_flow.models import FactCheck, Storyboard
 
 # Workflow step -> the task that performs it.
+# The research step is a team: three specialists who work at the same time, each on their own part.
+SPECIALISTS = {
+    "topic": "research_topic_task",
+    "data": "research_data_task",
+    "myths": "research_myths_task",
+}
+# What each crew step runs. The research team's three steps all belong to the one visible "research" step.
 STEP_TASKS = {
-    "research": "research_task",
+    **{f"research_{name}": task for name, task in SPECIALISTS.items()},
+    "factcheck": "factcheck_task",
     "script": "script_task",
     "storyboard": "scene_task",
     "packaging": "packaging_task",
 }
+TASK_STEP = {task: ("research" if task in SPECIALISTS.values() else step) for step, task in STEP_TASKS.items()}
 
 
 TOOL_MAX_ITER = 16  # the most thinking/tool rounds an agent with tools gets for one attempt
@@ -27,7 +36,7 @@ TOOL_INSTRUCTIONS = (
 
 @CrewBase
 class ContentCrew:
-    """YouTube content crew: research, script, storyboard, packaging."""
+    """YouTube content crew: a research team, a fact-checker, then script, storyboard and packaging."""
 
     agents: list[BaseAgent]
     tasks: list[Task]
@@ -36,9 +45,30 @@ class ContentCrew:
     tasks_config = "config/tasks.yaml"
 
     @agent
-    def researcher(self) -> Agent:
+    def topic_researcher(self) -> Agent:
         return Agent(
-            config=self.agents_config["researcher"],  # type: ignore[index]
+            config=self.agents_config["topic_researcher"],  # type: ignore[index]
+            llm=build_llm(),
+        )
+
+    @agent
+    def data_researcher(self) -> Agent:
+        return Agent(
+            config=self.agents_config["data_researcher"],  # type: ignore[index]
+            llm=build_llm(),
+        )
+
+    @agent
+    def myth_buster(self) -> Agent:
+        return Agent(
+            config=self.agents_config["myth_buster"],  # type: ignore[index]
+            llm=build_llm(),
+        )
+
+    @agent
+    def fact_checker(self) -> Agent:
+        return Agent(
+            config=self.agents_config["fact_checker"],  # type: ignore[index]
             llm=build_llm(),
         )
 
@@ -64,9 +94,28 @@ class ContentCrew:
         )
 
     @task
-    def research_task(self) -> Task:
+    def research_topic_task(self) -> Task:
         return Task(
-            config=self.tasks_config["research_task"],  # type: ignore[index]
+            config=self.tasks_config["research_topic_task"],  # type: ignore[index]
+        )
+
+    @task
+    def research_data_task(self) -> Task:
+        return Task(
+            config=self.tasks_config["research_data_task"],  # type: ignore[index]
+        )
+
+    @task
+    def research_myths_task(self) -> Task:
+        return Task(
+            config=self.tasks_config["research_myths_task"],  # type: ignore[index]
+        )
+
+    @task
+    def factcheck_task(self) -> Task:
+        return Task(
+            config=self.tasks_config["factcheck_task"],  # type: ignore[index]
+            output_pydantic=FactCheck,
         )
 
     @task

@@ -101,7 +101,9 @@ def test_only_failed_jobs_can_be_resumed(client, wait_for, topic_status):
 def test_checkpoints_are_stored_in_the_database(client, wait_for):
     job_id = client.post("/jobs", json={"topic": "persisted"}).json()["id"]
     wait_for(job_id, "completed")
-    assert repository.get_artifact(job_id, "research") == "research output for persisted"
+    brief = repository.get_artifact(job_id, "research")
+    assert "## Subject research" in brief and "research output for persisted" in brief  # the three parts, put together
+    assert repository.get_artifact(job_id, "research_data") == "research output for persisted"  # and each part on its own
     assert repository.get_artifact(job_id, "script") == "script output for persisted"
     assert '"scenes"' in repository.get_artifact(job_id, "storyboard")
     assert repository.get_artifact(job_id, "packaging") == "packaging output for persisted"
@@ -113,7 +115,7 @@ def test_jobs_survive_a_restart(client, wait_for, database):
 
     engine.configure(f"sqlite:///{database.as_posix()}")  # new engine on the same database
     assert repository.get_job(job_id)["status"] == "completed"
-    assert len(repository.get_steps(job_id)) == 6  # no review step without require_approval
+    assert len(repository.get_steps(job_id)) == 7  # no review step without require_approval
 
 
 def test_restart_fails_interrupted_jobs_but_they_can_be_resumed(fakes, wait_for):

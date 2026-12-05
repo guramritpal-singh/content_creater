@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from content_creater_flow.crews.content_crew.content_crew import ContentCrew
-from content_creater_flow.models import Scene, Storyboard
+from content_creater_flow.models import FactCheck, Scene, Storyboard
 
 STORYBOARD = Storyboard(
     scenes=[Scene(number=1, narration="n", visual_direction="v", duration_seconds=3)]
@@ -21,6 +21,7 @@ class EngineFakes:
         self.crew_inputs: dict[str, dict] = {}  # the latest inputs per step
         self.calls: list[tuple[str, dict]] = []  # every call, in order, with its inputs
         self.tools_given: dict[str, list | None] = {}  # the tools each step was run with (None: none)
+        self.on_call = None  # called with the real step name on every call, from whichever thread makes it
         self.on_tools = None  # called with the tools when a step is run with tools
         self.fail_steps: set[str] = set()
         self.no_storyboard = False
@@ -28,25 +29,34 @@ class EngineFakes:
         self.responses: dict[str, list] = {}  # step -> answers to give in turn (text, or a Storyboard for 'storyboard')
 
     def run_step(self, step: str, inputs: dict, tools=None):
+        """`step` is a crew step. The three research specialists are one step to the tests: `crew_calls` and
+        `crew_inputs` see them as 'research' (once), while `calls` and `tools_given` keep the real names."""
+        shown = "research" if step.startswith("research_") else step
         self.tools_given[step] = tools
+        if self.on_call:
+            self.on_call(step)
         if tools and self.on_tools:
             self.on_tools(tools)  # lets a test play the agent using its tools
-        self.crew_calls.append(step)
-        self.crew_inputs[step] = dict(inputs)
+        first = step not in ("research_data", "research_myths")  # the team counts once
+        if first:
+            self.crew_calls.append(shown)
+        self.crew_inputs[shown] = dict(inputs)
         self.calls.append((step, dict(inputs)))
-        if self.on_step:
-            self.on_step(step)
-        if step in self.fail_steps:
-            raise ValueError(f"{step} failed")
-        queued = self.responses.get(step)
+        if first and self.on_step:
+            self.on_step(shown)
+        if step in self.fail_steps or shown in self.fail_steps:
+            raise ValueError(f"{shown} failed")
+        queued = self.responses.get(step) or self.responses.get(shown)
         if queued:
             answer = queued.pop(0) if len(queued) > 1 else queued[0]
-            if step == "storyboard":
+            if step in ("storyboard", "factcheck"):
                 return SimpleNamespace(raw="", pydantic=answer)
             return SimpleNamespace(raw=answer, pydantic=None)
         if step == "storyboard":
             return SimpleNamespace(raw="", pydantic=None if self.no_storyboard else STORYBOARD)
-        return SimpleNamespace(raw=f"{step} output for {inputs['topic']}", pydantic=None)
+        if step == "factcheck":
+            return SimpleNamespace(raw="", pydantic=FactCheck(claims=[]))
+        return SimpleNamespace(raw=f"{shown} output for {inputs['topic']}", pydantic=None)
 
 
 def install_fakes(monkeypatch, fake: EngineFakes | None = None) -> EngineFakes:
@@ -56,5 +66,6 @@ def install_fakes(monkeypatch, fake: EngineFakes | None = None) -> EngineFakes:
     # The fake answers are tiny stubs that would fail the length checks, so the revise loop is off unless a test
     # turns it on (monkeypatch.setenv("ENGINE_MAX_REVISIONS", "2")).
     monkeypatch.setenv("ENGINE_MAX_REVISIONS", "0")
+    monkeypatch.setenv("ENGINE_FACTCHECK_ROUNDS", "0")  # the fact-check agent is only run by the tests that want it
     monkeypatch.setenv("ENGINE_TOOLS", "off")  # no web access in tests unless a test turns it on
     return fake

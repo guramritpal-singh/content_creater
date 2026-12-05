@@ -29,7 +29,8 @@ def test_job_without_approval_runs_to_completion(client, wait_for):
 
     job = wait_for(created.json()["id"], "completed", "failed")
     assert job["status"] == "completed"
-    assert set(step_statuses(job).values()) == {"done"}
+    assert set(step_statuses(job).values()) == {"done", "skipped"}
+    assert step_statuses(job)["factcheck"] == "skipped"  # off in tests; every other step is done
     assert {"script.md", "storyboard.json", "youtube_package.md", "video/final.mp4"} <= set(job["files"])
     assert job["resumable"] is False
 

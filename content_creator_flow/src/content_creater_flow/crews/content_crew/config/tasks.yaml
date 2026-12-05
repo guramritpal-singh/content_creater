@@ -1,20 +1,72 @@
-research_task:
+research_topic_task:
   description: >
-    Research the topic "{topic}" for a YouTube video aimed at {audience}.
+    You are the subject researcher for a YouTube video about "{topic}" aimed at {audience}.
+    Two colleagues are researching the data and the myths, so stay on your part.
     The video should run about {duration_minutes} minutes.
 
     SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
     {notes}
 
-    Provide:
+    Provide, in about 250 words:
     - The 3-5 strongest angles, and the one you recommend
-    - Key facts, examples and numbers (mark anything uncertain)
-    - Common misconceptions viewers hold
-    - 5 questions the audience is likely asking
+    - How and why it works: the mechanism or cause, in plain words, with one good analogy
+    - Context or history that makes it matter
+    Cite the pages you relied on.
   expected_output: >
-    A concise research brief with a recommended angle, supporting facts,
-    misconceptions and audience questions.
-  agent: researcher
+    A concise section: recommended angle, the explanation and its analogy, context, and cited sources.
+  agent: topic_researcher
+
+research_data_task:
+  description: >
+    You are the data researcher for a YouTube video about "{topic}" aimed at {audience}.
+    Two colleagues are researching the explanation and the myths, so stay on your part.
+    The video should run about {duration_minutes} minutes.
+
+    SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
+    {notes}
+
+    Provide, in about 250 words, 5-8 concrete facts: numbers with units, dates, records, comparisons
+    and local specifics. Give each one its source (the page address) and mark anything uncertain.
+    Prefer official and primary sources.
+  expected_output: >
+    A concise list of sourced facts, each with its figure, unit, date and source address.
+  agent: data_researcher
+
+research_myths_task:
+  description: >
+    You are the myth buster for a YouTube video about "{topic}" aimed at {audience}.
+    Two colleagues are researching the explanation and the data, so stay on your part.
+    The video should run about {duration_minutes} minutes.
+
+    SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
+    {notes}
+
+    Provide, in about 250 words:
+    - 3-5 common misconceptions viewers hold, each with what is actually true
+    - 5 questions the audience is likely asking
+    Cite the pages that support the corrections.
+  expected_output: >
+    A concise section of misconceptions with corrections, and the audience's likely questions.
+  agent: myth_buster
+
+factcheck_task:
+  description: >
+    Fact-check this research brief for a YouTube video about "{topic}".
+
+    RESEARCH BRIEF:
+    {research}
+
+    Pick the claims that matter most for the video (numbers, dates, names, causes, records), at most 12.
+    For each, decide:
+    - supported: a source in the brief, or your own search, confirms it
+    - unsupported: nothing confirms it, and you could not confirm it yourself
+    - wrong: a source contradicts it
+    Say which part of the brief it came from: "topic" (the explanation), "data" (the facts and figures)
+    or "myths" (the misconceptions and questions). For unsupported or wrong claims give the fix: the
+    correct statement, or what to look up.
+  expected_output: >
+    The checked claims, each with its section, verdict and fix.
+  agent: fact_checker
 
 script_task:
   description: >

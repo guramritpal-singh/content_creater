@@ -2,6 +2,7 @@
 
 STEP_LABELS = {
     "research": "Researching the topic",
+    "factcheck": "Fact-checking the research",
     "script": "Writing the script",
     "storyboard": "Building the storyboard",
     "packaging": "Writing title, description and tags",

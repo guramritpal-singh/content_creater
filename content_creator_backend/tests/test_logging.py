@@ -82,12 +82,12 @@ def test_a_complete_run_tells_the_whole_story(client, wait_for):
 
     for expected in (
         "Job created: topic='Story test'",
-        "steps: research > script > storyboard > packaging > voiceover > video",
+        "steps: research > factcheck > script > storyboard > packaging > voiceover > video",
         "Job started (attempt 1)",
         "Workflow planned:",
         "research: started (attempt 1)",
-        "research: asking the research agent",
-        "research: agent answered with",
+        "research: asking the research team (topic, data, myths) at the same time",
+        "research: the team answered with",
         "research: done after",
         "Voiceover scene 1 of 1",
         "Voiceover finished",

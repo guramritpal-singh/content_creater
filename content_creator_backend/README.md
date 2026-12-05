@@ -103,7 +103,7 @@ Dependencies point one way: `api` and `cli` call `jobs`, which runs the engine's
 ## How a job runs
 
 1. `POST /jobs` saves the job and its steps in the database, creates `output/jobs/<id>/` and queues it.
-2. The engine's flow runs four agents: research, script, storyboard, packaging. Each step's output is saved
+2. The engine's flow runs a research team (three researchers at once), a fact-check, then the script, storyboard and packaging agents. Each step's output is saved
    to the database as soon as it finishes.
 3. With `require_approval`, the job pauses as `awaiting_approval` until you approve or reject the draft. With
    `require_video_approval` it pauses again after the voiceover, so you can listen and then render the video

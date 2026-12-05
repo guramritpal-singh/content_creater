@@ -18,7 +18,7 @@ def statuses(job_id="abc"):
 
 def test_plan_steps_depends_on_options():
     assert plan_steps(True, True, True) == [
-        "research", "script", "storyboard", "packaging", "review", "voiceover", "video",
+        "research", "factcheck", "script", "storyboard", "packaging", "review", "voiceover", "video",
     ]
     assert plan_steps(False, True, False)[-1] == "video"
     assert "voiceover" not in plan_steps(False, True, False)
