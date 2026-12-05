@@ -3,6 +3,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
+from content_creater_backend.api import auth
 from content_creater_backend.api.app import create_app
 from content_creater_backend.jobs import service
 from content_creator_media import studio as production  # noqa: F401
@@ -31,15 +32,22 @@ def database(tmp_path, monkeypatch):
     """A fresh SQLite database and jobs folder per test."""
     monkeypatch.setattr(service, "JOBS_DIR", tmp_path / "jobs")
     monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.setenv("AUTH_PASSWORD", "test-password")
+    monkeypatch.setenv("AUTH_SECRET", "test-secret")  # not the real output/auth.key
     engine.configure(f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
     overrides.install()
     yield tmp_path / "test.db"
     engine.get_engine().dispose()
 
 
+def signed_in() -> dict:
+    """The header a signed-in user's requests carry."""
+    return {"Authorization": f"Bearer {auth.issue_token(auth._user())}"}
+
+
 @pytest.fixture
 def client(fakes):
-    with TestClient(create_app()) as test_client:
+    with TestClient(create_app(), headers=signed_in()) as test_client:
         yield test_client
 
 

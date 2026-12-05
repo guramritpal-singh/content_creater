@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { SESSION_COOKIE } from "@/lib/session-cookie";
 import type { Brief, ChatMessage, ChatResult } from "@/lib/brief";
 import type { PipelineOverview } from "@/lib/pipeline";
 
@@ -59,15 +61,21 @@ export interface Job {
 
 export const API_BASE_URL = process.env.API_BASE_URL ?? "http://127.0.0.1:8000";
 
-/** Server-side only: the API key never reaches the browser. */
-export function apiHeaders(extra: Record<string, string> = {}): Record<string, string> {
+/** Server-side only: the API key (when one is set) for calls that are made before anyone has signed in. */
+export function serviceHeaders(extra: Record<string, string> = {}): Record<string, string> {
   return process.env.API_KEY ? { "X-API-Key": process.env.API_KEY, ...extra } : extra;
+}
+
+/** Server-side only: the key, and the signed-in user's token, which the API needs on every call. */
+export async function apiHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return serviceHeaders(token ? { Authorization: `Bearer ${token}`, ...extra } : extra);
 }
 
 export async function getJobs(): Promise<{ jobs: Job[]; error: string | null }> {
   try {
     const res = await fetch(`${API_BASE_URL}/jobs`, {
-      headers: apiHeaders(),
+      headers: await apiHeaders(),
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
@@ -85,7 +93,7 @@ export async function getJob(
 ): Promise<{ job: Job | null; error: string | null }> {
   try {
     const res = await fetch(`${API_BASE_URL}/jobs/${encodeURIComponent(id)}`, {
-      headers: apiHeaders(),
+      headers: await apiHeaders(),
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
@@ -100,7 +108,7 @@ export async function getJob(
 export async function getPipeline(): Promise<{ pipeline: PipelineOverview | null; error: string | null }> {
   try {
     const res = await fetch(`${API_BASE_URL}/pipeline`, {
-      headers: apiHeaders(),
+      headers: await apiHeaders(),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
@@ -123,7 +131,7 @@ export async function chatBrief(messages: ChatMessage[], brief: Brief): Promise<
   try {
     const res = await fetch(`${API_BASE_URL}/brief/chat`, {
       method: "POST",
-      headers: apiHeaders({ "Content-Type": "application/json" }),
+      headers: await apiHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ messages, brief }),
       cache: "no-store",
       signal: AbortSignal.timeout(120_000),
@@ -162,7 +170,7 @@ export async function getJobText(id: string, path: string): Promise<string | nul
       .map(encodeURIComponent)
       .join("/")}`;
     const res = await fetch(url, {
-      headers: apiHeaders(),
+      headers: await apiHeaders(),
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
@@ -183,7 +191,7 @@ export async function decideJob(
   try {
     const res = await fetch(`${API_BASE_URL}/jobs/${encodeURIComponent(id)}/${decision}`, {
       method: "POST",
-      headers: apiHeaders(),
+      headers: await apiHeaders(),
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
@@ -200,7 +208,7 @@ export async function createJob(
   try {
     const res = await fetch(`${API_BASE_URL}/jobs`, {
       method: "POST",
-      headers: apiHeaders({ "Content-Type": "application/json" }),
+      headers: await apiHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(request),
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
@@ -224,7 +232,7 @@ async function settingsCall(method: "GET" | "PUT" | "DELETE", body?: unknown): P
       `${API_BASE_URL}/settings/pipeline${method === "GET" ? "" : "/visuals"}`,
       {
         method,
-        headers: apiHeaders(body ? { "Content-Type": "application/json" } : {}),
+        headers: await apiHeaders(body ? { "Content-Type": "application/json" } : {}),
         body: body ? JSON.stringify(body) : undefined,
         cache: "no-store",
         signal: AbortSignal.timeout(10_000),
@@ -271,7 +279,7 @@ async function credentialsCall(
       `${API_BASE_URL}/settings/credentials${name ? `/${encodeURIComponent(name)}` : ""}`,
       {
         method,
-        headers: apiHeaders(value !== undefined ? { "Content-Type": "application/json" } : {}),
+        headers: await apiHeaders(value !== undefined ? { "Content-Type": "application/json" } : {}),
         body: value !== undefined ? JSON.stringify({ value }) : undefined,
         cache: "no-store",
         signal: AbortSignal.timeout(10_000),
@@ -303,7 +311,7 @@ async function chatsFetch(path: string, init?: RequestInit): Promise<Response | 
   try {
     return await fetch(`${API_BASE_URL}/chats${path}`, {
       ...init,
-      headers: apiHeaders(init?.body ? { "Content-Type": "application/json" } : {}),
+      headers: await apiHeaders(init?.body ? { "Content-Type": "application/json" } : {}),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
@@ -357,7 +365,7 @@ async function publishCall<T>(
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
       method,
-      headers: apiHeaders(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      headers: await apiHeaders(body !== undefined ? { "Content-Type": "application/json" } : {}),
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),

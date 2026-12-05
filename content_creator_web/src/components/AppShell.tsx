@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
+import { logoutAction } from "@/app/login/actions";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: "M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10" },
@@ -78,8 +79,22 @@ function ActiveNav({ onNavigate }: { onNavigate: () => void }) {
   return <NavLinks pathname={usePathname()} onNavigate={onNavigate} />;
 }
 
+/** The logon page has no navigation: there is nothing to open until you are signed in. */
+function SignedOutShell({ children }: { children: React.ReactNode }) {
+  return <main className="min-h-screen bg-slate-50 p-4 dark:bg-slate-950">{children}</main>;
+}
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={null}>
+      <Shell>{children}</Shell>
+    </Suspense>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  if (usePathname() === "/login") return <SignedOutShell>{children}</SignedOutShell>;
 
   return (
     <div className="flex h-screen flex-col">
@@ -102,6 +117,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="ml-auto hidden text-sm text-slate-500 sm:block dark:text-slate-400">
           YouTube content pipeline
         </div>
+        <form action={logoutAction} className="max-sm:ml-auto">
+          <button
+            type="submit"
+            className="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Sign out
+          </button>
+        </form>
       </header>
 
       <div className="flex min-h-0 flex-1">
