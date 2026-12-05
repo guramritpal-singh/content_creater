@@ -110,5 +110,8 @@ def test_the_producer_plans_first_and_the_reviewer_checks_last(overview):
     order = [n["key"] for n in overview["pipeline"]]
     assert nodes["plan"]["agent"] == "producer" and order.index("plan") < order.index("research")
     assert nodes["thumbnail"]["agent"] == "thumbnail_designer"
+    # the storyboard, packaging and thumbnail are made at the same time
+    assert {nodes[k]["parallel"] for k in ("storyboard", "packaging", "thumbnail")} == {"production"}
+    assert "parallel" not in nodes["script"] and "parallel" not in nodes["research"]
     assert nodes["crosscheck"]["agent"] == "reviewer" and "team" not in nodes["crosscheck"]
     assert order.index("packaging") < order.index("thumbnail") < order.index("crosscheck") < order.index("review")

@@ -30,6 +30,10 @@ export interface PipelineNode {
   summary?: string;
   agent?: string;
   task?: string;
+  /** Agents that work at the same time inside this step (the research team). */
+  team?: { agent: string; task: string }[];
+  /** Steps with the same value run at the same time. */
+  parallel?: string;
   produces?: string;
   tool?: string;
   settings?: Record<string, string>;

@@ -118,6 +118,10 @@ def _normal_url(url: str) -> str:
     return url.rstrip(".,;:!?'*").rstrip("/").lower()
 
 
+def urls_in(text: str) -> set[str]:
+    return set(_URL.findall(text or ""))
+
+
 def check_sources(brief: str, seen_urls: set[str]) -> list[str]:
     """Addresses in the brief that the agent never saw in a search or read. Those were made up."""
     seen = {_normal_url(u) for u in seen_urls}

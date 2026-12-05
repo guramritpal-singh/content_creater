@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from content_creater_backend.api.app import create_app
+from conftest import signed_in
 from content_creater_backend.persistence import engine, repository
 
 DRAFT = ["research", "script", "storyboard", "packaging", "thumbnail"]
@@ -126,7 +127,7 @@ def test_restart_fails_interrupted_jobs_but_they_can_be_resumed(fakes, wait_for)
         repository.update_job(job_id, status=status)
     repository.set_step("aaa", "research", "running")
 
-    with TestClient(create_app()) as restarted:
+    with TestClient(create_app(), headers=signed_in()) as restarted:
         statuses = {j["id"]: j["status"] for j in restarted.get("/jobs").json()}
         assert statuses == {"aaa": "failed", "bbb": "failed", "ccc": "awaiting_approval"}
         interrupted = restarted.get("/jobs/aaa").json()

@@ -15,7 +15,7 @@ export async function GET(
   let upstream: Response;
   try {
     upstream = await fetch(target, {
-      headers: apiHeaders(range ? { Range: range } : {}),
+      headers: await apiHeaders(range ? { Range: range } : {}),
       cache: "no-store",
     });
   } catch {
