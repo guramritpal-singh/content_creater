@@ -242,3 +242,16 @@ def test_an_unreadable_decision_falls_back_to_sending_every_problem_back(fakes, 
     }
     run(tmp_path)
     assert count(fakes, "thumbnail") == 2
+
+
+# ---- a fact-check that checked nothing ---------------------------------------------------------
+
+
+def test_a_fact_check_that_lists_no_claims_is_asked_again_and_then_reported_as_not_done(fakes, tmp_path, monkeypatch):
+    monkeypatch.setenv("ENGINE_FACTCHECK_ROUNDS", "1")
+    monkeypatch.setenv("ENGINE_MAX_REVISIONS", "1")
+    flow, runtime = run(tmp_path)  # the stand-in fact-checker always lists nothing
+
+    assert count(fakes, "factcheck") == 2  # the empty answer was sent back once
+    assert "You listed no claims" in called(fakes, "factcheck")[-1]["revision_notes"]
+    assert runtime.progress("prod1").details["factcheck"] == "The fact-checker listed no claims, so the research was not checked"
