@@ -32,12 +32,19 @@ BRIEF_FIELDS = {
     "notes": "Specifics: tone, points to cover, things to avoid",
 }
 STEP_OUTPUTS = {
+    "plan": "The producer's plan",
     "research": "Research brief",
     "factcheck": "Fact-checked research brief",
     "script": "Narration script",
     "storyboard": "Storyboard (scenes as JSON)",
-    "packaging": "Title, description, tags, thumbnail",
+    "packaging": "Title, description, tags",
+    "thumbnail": "Thumbnail concept",
+    "crosscheck": "Review of script, scenes and title",
 }
+
+
+PLACEHOLDER_STEP = {"package": "packaging"}  # a prompt's {package} is the packaging step's output
+STRUCTURED_TASKS = {"scene_task", "factcheck_task", "review_task", "producer_plan_task", "producer_decide_task"}
 
 
 def _load(name: str) -> dict:
@@ -73,7 +80,7 @@ def _tasks(tasks_cfg: dict) -> list[dict]:
     step_of = TASK_STEP  # the research team's three tasks all belong to the one research step
     tasks = []
     for key, cfg in tasks_cfg.items():
-        names = _placeholders(cfg["description"])
+        names = [PLACEHOLDER_STEP.get(n, n) for n in _placeholders(cfg["description"])]
         tasks.append(
             {
                 "key": key,
@@ -84,7 +91,7 @@ def _tasks(tasks_cfg: dict) -> list[dict]:
                 "receives_brief": [n for n in names if n in BRIEF_FIELDS],
                 "receives_steps": [n for n in names if n in STEP_OUTPUTS],
                 "produces": step_of.get(key),
-                "structured_output": key == "scene_task",
+                "structured_output": key in STRUCTURED_TASKS,
             }
         )
     return tasks
@@ -168,7 +175,7 @@ def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
         if key in task_for:
             task = task_for[key]
             node.update(kind="agent", agent=task["agent"], task=task["key"], produces=STEP_OUTPUTS[key])
-            if len(team_of[key]) > 1:
+            if key == "research" and len(team_of[key]) > 1:
                 node["team"] = team_of[key]  # these agents work at the same time
         elif key == "review":
             node.update(
@@ -235,6 +242,8 @@ def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
                 "script.md",
                 "storyboard.json",
                 "youtube_package.md",
+                "thumbnail_concept.md",
+                "review.md",
                 "audio/*.mp3",
                 "video/final.mp4",
             ],

@@ -3,7 +3,7 @@ from crewai.agents.agent_builder.base_agent import BaseAgent
 from crewai.project import CrewBase, agent, crew, task
 
 from content_creater_flow.llm import build_llm
-from content_creater_flow.models import FactCheck, Storyboard
+from content_creater_flow.models import Decision, FactCheck, Plan, Review, Storyboard
 
 # Workflow step -> the task that performs it.
 # The research step is a team: three specialists who work at the same time, each on their own part.
@@ -14,13 +14,22 @@ SPECIALISTS = {
 }
 # What each crew step runs. The research team's three steps all belong to the one visible "research" step.
 STEP_TASKS = {
+    "plan": "producer_plan_task",
     **{f"research_{name}": task for name, task in SPECIALISTS.items()},
     "factcheck": "factcheck_task",
     "script": "script_task",
     "storyboard": "scene_task",
     "packaging": "packaging_task",
+    "thumbnail": "thumbnail_task",
+    "crosscheck": "review_task",
+    "decide": "producer_decide_task",  # the producer's call on the review: part of the crosscheck step
 }
-TASK_STEP = {task: ("research" if task in SPECIALISTS.values() else step) for step, task in STEP_TASKS.items()}
+# The visible step each task belongs to: the three researchers are the one "research" step, and the producer's
+# decision on the review is part of the "crosscheck" step.
+TASK_STEP = {
+    task: ("research" if task in SPECIALISTS.values() else "crosscheck" if step == "decide" else step)
+    for step, task in STEP_TASKS.items()
+}
 
 
 TOOL_MAX_ITER = 16  # the most thinking/tool rounds an agent with tools gets for one attempt
@@ -36,7 +45,8 @@ TOOL_INSTRUCTIONS = (
 
 @CrewBase
 class ContentCrew:
-    """YouTube content crew: a research team, a fact-checker, then script, storyboard and packaging."""
+    """YouTube content crew: a producer, a research team, a fact-checker, a scriptwriter, a production team
+    (storyboard, packaging, thumbnail) and a reviewer."""
 
     agents: list[BaseAgent]
     tasks: list[Task]
@@ -93,6 +103,27 @@ class ContentCrew:
             llm=build_llm(),
         )
 
+    @agent
+    def thumbnail_designer(self) -> Agent:
+        return Agent(
+            config=self.agents_config["thumbnail_designer"],  # type: ignore[index]
+            llm=build_llm(),
+        )
+
+    @agent
+    def reviewer(self) -> Agent:
+        return Agent(
+            config=self.agents_config["reviewer"],  # type: ignore[index]
+            llm=build_llm(),
+        )
+
+    @agent
+    def producer(self) -> Agent:
+        return Agent(
+            config=self.agents_config["producer"],  # type: ignore[index]
+            llm=build_llm(),
+        )
+
     @task
     def research_topic_task(self) -> Task:
         return Task(
@@ -135,6 +166,33 @@ class ContentCrew:
     def packaging_task(self) -> Task:
         return Task(
             config=self.tasks_config["packaging_task"],  # type: ignore[index]
+        )
+
+    @task
+    def thumbnail_task(self) -> Task:
+        return Task(
+            config=self.tasks_config["thumbnail_task"],  # type: ignore[index]
+        )
+
+    @task
+    def review_task(self) -> Task:
+        return Task(
+            config=self.tasks_config["review_task"],  # type: ignore[index]
+            output_pydantic=Review,
+        )
+
+    @task
+    def producer_plan_task(self) -> Task:
+        return Task(
+            config=self.tasks_config["producer_plan_task"],  # type: ignore[index]
+            output_pydantic=Plan,
+        )
+
+    @task
+    def producer_decide_task(self) -> Task:
+        return Task(
+            config=self.tasks_config["producer_decide_task"],  # type: ignore[index]
+            output_pydantic=Decision,
         )
 
     @crew

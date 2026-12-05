@@ -2,6 +2,10 @@
 
     ENGINE_FACTCHECK_ROUNDS  how many times the fact-checker may send claims back to the researchers who wrote
                            them (default 1; 0 turns the fact-check step off, at most 3)
+    ENGINE_REVIEW_ROUNDS   how many times the reviewer's findings may send pieces back to be redone (default 1;
+                           0 turns the review step off, at most 3)
+    ENGINE_PRODUCER        on (default) or off: whether a producer agent plans the research and decides what to
+                           send back after the review. Off, the whole team always works and every finding is sent back.
     ENGINE_TOOLS           auto (default), on or off: whether the researcher can search the web and read pages
     ENGINE_MAX_REVISIONS  how many times a step may be redone when its result fails a check (default 2;
                            0 turns the check-and-revise loop off)
@@ -15,6 +19,8 @@ log = logging.getLogger(__name__)
 DEFAULT_REVISIONS = 2
 DEFAULT_FACTCHECK_ROUNDS = 1
 MAX_FACTCHECK_ROUNDS = 3
+DEFAULT_REVIEW_ROUNDS = 1
+MAX_REVIEW_ROUNDS = 3
 MAX_REVISIONS = 5  # a ceiling, so a typo cannot turn into a long, expensive loop
 
 
@@ -43,6 +49,26 @@ def factcheck_rounds() -> int:
     except ValueError:
         log.warning("ENGINE_FACTCHECK_ROUNDS=%r is not a whole number; using %d", raw, DEFAULT_FACTCHECK_ROUNDS)
         return DEFAULT_FACTCHECK_ROUNDS
+
+
+def review_rounds() -> int:
+    raw = os.getenv("ENGINE_REVIEW_ROUNDS")
+    if raw is None or not raw.strip():
+        return DEFAULT_REVIEW_ROUNDS
+    try:
+        return max(0, min(MAX_REVIEW_ROUNDS, int(raw)))
+    except ValueError:
+        log.warning("ENGINE_REVIEW_ROUNDS=%r is not a whole number; using %d", raw, DEFAULT_REVIEW_ROUNDS)
+        return DEFAULT_REVIEW_ROUNDS
+
+
+def producer_enabled() -> bool:
+    choice = (os.getenv("ENGINE_PRODUCER") or "on").strip().lower()
+    if choice in ("off", "false", "no", "0"):
+        return False
+    if choice not in ("on", "true", "yes", "1"):
+        log.warning("ENGINE_PRODUCER=%r is not on or off; using on", choice)
+    return True
 
 
 def max_revisions() -> int:

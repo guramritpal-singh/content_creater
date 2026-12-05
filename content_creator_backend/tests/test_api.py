@@ -51,7 +51,7 @@ def test_approval_flow(client, wait_for, fakes):
     job = wait_for(job_id, "completed", "failed")
     assert step_statuses(job)["review"] == "done"
     assert "video/final.mp4" in job["files"]
-    assert fakes.crew_calls == ["research", "script", "storyboard", "packaging"]  # not repeated
+    assert fakes.in_order() == ["research", "script", "storyboard", "packaging", "thumbnail"]  # not repeated
 
 
 def test_concurrent_approvals_only_one_wins(client, wait_for):

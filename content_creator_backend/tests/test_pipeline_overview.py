@@ -15,11 +15,13 @@ def overview(monkeypatch):
 def test_agents_and_tasks_come_from_the_config_files(overview):
     assert [a["key"] for a in overview["agents"]] == [
         "topic_researcher", "data_researcher", "myth_buster", "fact_checker", "scriptwriter", "scene_director", "packager",
+        "thumbnail_designer", "reviewer", "producer",
     ]
-    assert [t["key"] for t in overview["tasks"]] == list(STEP_TASKS.values())
+    assert sorted(t["key"] for t in overview["tasks"]) == sorted(STEP_TASKS.values())
     for agent in overview["agents"]:
         assert agent["role"] and agent["goal"] and agent["backstory"]
-        assert len(agent["tasks"]) == 1
+        # the producer has two jobs: planning the research, and deciding what the review sends back
+        assert len(agent["tasks"]) == (2 if agent["key"] == "producer" else 1)
 
 
 def test_every_task_points_at_a_real_agent(overview):
@@ -30,15 +32,20 @@ def test_every_task_points_at_a_real_agent(overview):
 
 
 def test_data_flow_between_steps_is_derived_from_the_prompts(overview):
-    tasks = {t["step"]: t for t in overview["tasks"]}
+    tasks = {}
+    for t in overview["tasks"]:
+        tasks.setdefault(t["step"], t)  # the first task of a step (the producer's decision is part of the review step)
+    assert tasks["plan"]["receives_steps"] == []
     assert tasks["research"]["receives_steps"] == []
     assert tasks["factcheck"]["receives_steps"] == ["research"]
     assert tasks["script"]["receives_steps"] == ["research"]
     assert tasks["storyboard"]["receives_steps"] == ["script"]
-    assert tasks["packaging"]["receives_steps"] == ["script", "storyboard"]
-    assert tasks["storyboard"]["structured_output"] is True
+    assert tasks["packaging"]["receives_steps"] == ["script"]  # made at the same time as the storyboard
+    assert tasks["thumbnail"]["receives_steps"] == ["script"]
+    assert tasks["crosscheck"]["receives_steps"] == ["script", "storyboard", "packaging", "thumbnail"]
+    assert tasks["storyboard"]["structured_output"] is True and tasks["crosscheck"]["structured_output"] is True
     # Every agent that writes is told the client's specifics (the fact-checker only checks what it is given).
-    assert all("notes" in t["receives_brief"] for step, t in tasks.items() if step != "factcheck")
+    assert all("notes" in t["receives_brief"] for step, t in tasks.items() if step not in ("factcheck", "crosscheck"))
 
 
 def test_a_step_only_receives_outputs_of_earlier_steps(overview):
@@ -96,3 +103,12 @@ def test_the_research_step_shows_its_team_and_the_fact_check_follows_it(overview
     order = [n["key"] for n in overview["pipeline"]]
     assert order.index("research") < order.index("factcheck") < order.index("script")
     assert nodes["factcheck"]["agent"] == "fact_checker"
+
+
+def test_the_producer_plans_first_and_the_reviewer_checks_last(overview):
+    nodes = {n["key"]: n for n in overview["pipeline"]}
+    order = [n["key"] for n in overview["pipeline"]]
+    assert nodes["plan"]["agent"] == "producer" and order.index("plan") < order.index("research")
+    assert nodes["thumbnail"]["agent"] == "thumbnail_designer"
+    assert nodes["crosscheck"]["agent"] == "reviewer" and "team" not in nodes["crosscheck"]
+    assert order.index("packaging") < order.index("thumbnail") < order.index("crosscheck") < order.index("review")

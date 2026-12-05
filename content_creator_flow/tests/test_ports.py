@@ -53,7 +53,8 @@ def run_alone(tmp_path, runtime=None):
 
 def test_the_flow_runs_on_its_own_without_a_database(fakes, tmp_path):
     run_alone(tmp_path)
-    assert fakes.crew_calls == ["research", "script", "storyboard", "packaging"]
+    assert fakes.crew_calls[:2] == ["research", "script"]
+    assert sorted(fakes.crew_calls[2:]) == ["packaging", "storyboard", "thumbnail"]
     assert (tmp_path / "script.md").exists() and (tmp_path / "storyboard.json").exists()
     assert (tmp_path / "youtube_package.md").exists()
 

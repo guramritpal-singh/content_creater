@@ -7,6 +7,9 @@ research_topic_task:
     SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
     {notes}
 
+    THE PRODUCER'S FOCUS FOR YOU ("None" means no extra direction):
+    {direction}
+
     Provide, in about 250 words:
     - The 3-5 strongest angles, and the one you recommend
     - How and why it works: the mechanism or cause, in plain words, with one good analogy
@@ -25,6 +28,9 @@ research_data_task:
     SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
     {notes}
 
+    THE PRODUCER'S FOCUS FOR YOU ("None" means no extra direction):
+    {direction}
+
     Provide, in about 250 words, 5-8 concrete facts: numbers with units, dates, records, comparisons
     and local specifics. Give each one its source (the page address) and mark anything uncertain.
     Prefer official and primary sources.
@@ -40,6 +46,9 @@ research_myths_task:
 
     SPECIFICS FROM THE CLIENT (follow these closely; "None" means no extra requirements):
     {notes}
+
+    THE PRODUCER'S FOCUS FOR YOU ("None" means no extra direction):
+    {direction}
 
     Provide, in about 250 words:
     - 3-5 common misconceptions viewers hold, each with what is actually true
@@ -122,13 +131,11 @@ scene_task:
 
 packaging_task:
   description: >
-    Create the YouTube packaging for the video about {topic}.
+    Create the YouTube packaging for the video about {topic}, about
+    {duration_minutes} minutes long.
 
     SCRIPT:
     {script}
-
-    STORYBOARD (scenes as JSON, use it for chapter timestamps):
-    {storyboard}
 
     SPECIFICS FROM THE CLIENT ("None" means no extra requirements):
     {notes}
@@ -137,9 +144,92 @@ packaging_task:
     - 5 title options (under 60 characters, honest, curiosity-driven)
     - the best title and why
     - a description: 2-sentence hook, summary, chapters with timestamps
-      based on the scenes, and a call to action
+      (estimate them from the script's sections and the video length), and a call to action
     - 10-15 tags
-    - a thumbnail concept (image idea, max 4 words of text, colours)
+    The thumbnail is designed by a colleague, so leave it out.
   expected_output: >
-    A complete YouTube upload package in markdown.
+    A complete YouTube upload package in markdown: titles, best title, description with chapters, tags.
   agent: packager
+
+thumbnail_task:
+  description: >
+    Design the thumbnail for the video about {topic}, aimed at {audience}.
+
+    SCRIPT:
+    {script}
+
+    SPECIFICS FROM THE CLIENT ("None" means no extra requirements):
+    {notes}
+
+    Give: the image idea (one strong subject), at most 4 words of text, the
+    colours, and one sentence on why it makes people click. It must promise only
+    what the script delivers.
+  expected_output: >
+    A short thumbnail concept: image, text (max 4 words), colours, why it works.
+  agent: thumbnail_designer
+
+review_task:
+  description: >
+    Review the whole package for the video about {topic} ({duration_minutes} minutes).
+    Check that the pieces agree with each other.
+
+    SCRIPT:
+    {script}
+
+    STORYBOARD (scenes as JSON):
+    {storyboard}
+
+    TITLE, DESCRIPTION AND TAGS:
+    {package}
+
+    THUMBNAIL CONCEPT:
+    {thumbnail}
+
+    Look for real problems only:
+    - a scene with nothing to show, or a visual that does not match its narration
+    - a title, description or thumbnail that promises something the script does not deliver
+    - chapters in the description that do not match the script's sections
+    - a script section the scenes skip or contradict
+    For each problem say which piece should change: "script", "storyboard", "packaging"
+    (title, description, tags) or "thumbnail", and what exactly is wrong. Do not list
+    style preferences. If everything agrees, report no problems.
+  expected_output: >
+    The problems found, each with the piece to change and what is wrong. Empty if none.
+  agent: reviewer
+
+producer_plan_task:
+  description: >
+    Plan the research for a YouTube video about "{topic}" aimed at {audience},
+    about {duration_minutes} minutes long.
+
+    SPECIFICS FROM THE CLIENT ("None" means no extra requirements):
+    {notes}
+
+    Your researchers:
+    - "topic": the explanation: how and why it works, the analogy, the history
+    - "data": numbers, dates, records and local specifics, each with a source
+    - "myths": common misconceptions and the questions viewers ask
+
+    Choose the researchers this video needs (at least one) and give each a short
+    focus for this video. Skip one only if the video clearly does not need it.
+    Say whether a fact-checker is worth running: yes whenever the video states
+    numbers, dates or causes as fact.
+  expected_output: >
+    The researchers to use, each with a focus, whether to fact-check, and the reason.
+  agent: producer
+
+producer_decide_task:
+  description: >
+    The reviewer checked the package for the video about "{topic}" and found these problems:
+
+    {review}
+
+    Decide what to send back. For each piece worth redoing ("script", "storyboard",
+    "packaging" or "thumbnail"), write one clear instruction that combines the problems for
+    it. Leave out a problem that is only a preference, or that costs more to fix than it is
+    worth. Note that redoing the script makes the storyboard, packaging and thumbnail
+    be redone too, so send the script back only for a real problem in it. Send nothing
+    back if the work is good enough to ship.
+  expected_output: >
+    The pieces to send back, each with an instruction. Empty to ship the work.
+  agent: producer

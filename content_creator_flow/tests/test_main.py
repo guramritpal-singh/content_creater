@@ -19,9 +19,11 @@ def test_the_engine_runs_from_a_json_payload_and_writes_its_files(no_env_file, f
     monkeypatch.setattr("sys.argv", ["engine", json.dumps(payload)])
     result = main.run()
 
-    assert fakes.crew_calls == ["research", "script", "storyboard", "packaging"]
+    assert fakes.crew_calls[:2] == ["research", "script"]
+    assert sorted(fakes.crew_calls[2:]) == ["packaging", "storyboard", "thumbnail"]  # made at the same time
     assert result["steps"] == {
-        "research": "done", "factcheck": "skipped", "script": "done", "storyboard": "done", "packaging": "done",
+        "plan": "skipped", "research": "done", "factcheck": "skipped", "script": "done", "storyboard": "done",
+        "packaging": "done", "thumbnail": "done", "crosscheck": "skipped",
     }
     assert (tmp_path / "out" / "script.md").exists() and (tmp_path / "out" / "storyboard.json").exists()
     shown = capsys.readouterr().out

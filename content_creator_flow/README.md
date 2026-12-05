@@ -1,13 +1,13 @@
 # Content Creator Engine
 
-The agentic part: CrewAI agents (a research team, a fact-checker, a scriptwriter, a scene director and a packager) running on Claude. A topic goes in;
-a researched script, a storyboard (one entry per scene) and a title, description and tags come out. That is all
+The agentic part: CrewAI agents (a producer, a research team, a fact-checker, a scriptwriter, a scene director, a packager, a thumbnail designer and a reviewer) running on Claude. A topic goes in;
+a researched script, a storyboard (one entry per scene), a title, description and tags, and a thumbnail concept come out. That is all
 it does, which keeps it lean. Turning the storyboard into a voiceover and a video is the
 [media app](../content_creator_media)'s job, and the [backend](../content_creator_backend) runs the two in order.
 
 ```
 src/content_creater_flow/
-├── flows/      the CrewAI Flow: research, fact-check, script, storyboard, packaging, with checkpoints
+├── flows/      the CrewAI Flow: plan, research, fact-check, script, storyboard + packaging + thumbnail, review, with checkpoints
 │               (research_team.py puts the researchers' sections together)
 ├── crews/      the agents and tasks (config/agents.yaml and tasks.yaml)
 ├── llm/        picks the Anthropic API or the local Claude Code CLI
@@ -106,6 +106,24 @@ fix. With web tools on, it can search to check them.
 The cost is more model calls than one researcher: three in parallel, one fact-check, and one more call per
 specialist for each send-back. The parallel calls need a connection that can handle them (each call through the
 gateway starts its own `claude` process).
+
+### The producer, the production team and the reviewer
+
+See [FLOW.md](FLOW.md) for the whole flow. Three more parts sit around the research:
+
+- **Producer** (`ENGINE_PRODUCER`, on by default). First it plans: which of the three researchers this video needs
+  (at least one) and a short focus for each, and whether a fact-check is worth running. Later it reads the reviewer's
+  findings and decides what to send back, leaving out taste and what is not worth the cost. With it off, the whole
+  team always works and every finding is sent back to the piece it names.
+- **Production team.** After the script, the storyboard, the packaging and the thumbnail (`thumbnail_designer`) are made
+  at the same time. The packaging works from the script alone, so its chapter times are estimates.
+- **Reviewer** (`ENGINE_REVIEW_ROUNDS`, default 1; `0` turns it off, at most `3`). It reads the script, scenes, title and
+  thumbnail together and reports real problems, each naming the piece to change ("scene 4 has nothing to show").
+  The pieces the producer sends back are redone with the instruction as revision notes. A new script means the
+  storyboard, packaging and thumbnail are made again from it. What is still wrong afterwards is listed in `review.md`.
+
+These add model calls: one for the plan, one for the thumbnail, one for each review, one for each decision, plus the
+redone pieces. A job is therefore slower and costs more than before; turn the producer or the review off to trim it.
 
 ### Checking and revising
 
