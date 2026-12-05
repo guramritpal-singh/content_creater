@@ -15,7 +15,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/jobs/[id]/lo
   try {
     const upstream = await fetch(
       `${API_BASE_URL}/jobs/${encodeURIComponent(id)}/logs?${query}`,
-      { headers: apiHeaders(), cache: "no-store" },
+      { headers: await apiHeaders(), cache: "no-store" },
     );
     return new Response(upstream.body, {
       status: upstream.status,

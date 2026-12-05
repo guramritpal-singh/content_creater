@@ -11,6 +11,7 @@ from content_creater_backend.api.routes import (
     jobs_router,
     pipeline_router,
 )
+from content_creater_backend.api.auth import auth_router, require_user
 from content_creater_backend.api.chats import chats_router
 from content_creater_backend.api.publish import publish_callback_router, publish_router
 from content_creater_backend.api.security import require_api_key
@@ -22,6 +23,8 @@ from content_creater_backend.persistence import engine, overrides
 
 
 log = logging.getLogger(__name__)
+
+SIGNED_IN = [Depends(require_api_key), Depends(require_user)]  # the API key when one is set, and always a signed-in user
 
 
 @asynccontextmanager
@@ -47,12 +50,13 @@ async def lifespan(_: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(title="YouTube Content Flow API", lifespan=lifespan)
     app.include_router(health_router)
-    app.include_router(jobs_router, dependencies=[Depends(require_api_key)])
-    app.include_router(brief_router, dependencies=[Depends(require_api_key)])
-    app.include_router(pipeline_router, dependencies=[Depends(require_api_key)])
-    app.include_router(settings_router, dependencies=[Depends(require_api_key)])
-    app.include_router(chats_router, dependencies=[Depends(require_api_key)])
-    app.include_router(publish_router, dependencies=[Depends(require_api_key)])
+    app.include_router(auth_router, dependencies=[Depends(require_api_key)])
+    app.include_router(jobs_router, dependencies=SIGNED_IN)
+    app.include_router(brief_router, dependencies=SIGNED_IN)
+    app.include_router(pipeline_router, dependencies=SIGNED_IN)
+    app.include_router(settings_router, dependencies=SIGNED_IN)
+    app.include_router(chats_router, dependencies=SIGNED_IN)
+    app.include_router(publish_router, dependencies=SIGNED_IN)
     app.include_router(publish_callback_router)  # the platform's redirect carries no API key; its state value protects it
 
     @app.exception_handler(service.JobNotFound)

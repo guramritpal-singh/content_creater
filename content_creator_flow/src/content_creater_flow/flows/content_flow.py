@@ -196,7 +196,12 @@ class ContentFlow(Flow[ContentState]):
             log.info("factcheck: asking the fact-checker (round %d of %d)", round_no + 1, rounds + 1)
             result, _, _, _ = self._run_attempts(
                 progress, "factcheck", "factcheck", inputs, session=session, tools=tools,
-                label="Fact-check", check=lambda result, value: [],
+                label="Fact-check",
+                # A first look that lists no claims means it did not really check (a real brief has numbers and causes).
+                check=lambda result, value: (
+                    ["You listed no claims. Pick the claims that matter most in the brief and give a verdict for each."]
+                    if round_no == 0 and result is not None and not result.claims else []
+                ),
             )
             if session:
                 self._absorb(session)
@@ -230,6 +235,8 @@ class ContentFlow(Flow[ContentState]):
         log.info("factcheck: done in %.1fs; %d claim(s) left unverified", time.monotonic() - started, len(flagged))
         if unreadable:
             detail = "The fact-check could not be read, so the research was not checked"
+        elif checked == 0:
+            detail = "The fact-checker listed no claims, so the research was not checked"
         else:
             detail = f"Checked {checked} claim(s)"
             if sent_back:
@@ -495,10 +502,13 @@ class ContentFlow(Flow[ContentState]):
         def work(name: str):
             session, tools = self._web(progress_key, progress, research_team.LABELS[name], **SPECIALIST_BUDGET)
             inputs = {**self._crew_inputs(), "revision_notes": jobs[name], "direction": self._direction(name)}
+            # When a section is sent back, its earlier text may cite pages found in the earlier attempt, which this new
+            # session has not seen. They were checked then, so they are fine to keep.
+            earlier = checks.urls_in(self.state.sections.get(name, "")) | {s["url"] for s in self.state.sources}
             _, value, problems, attempts = self._run_attempts(
                 progress, progress_key, f"research_{name}", inputs, session=session, tools=tools,
                 label=research_team.LABELS[name],
-                check=lambda result, value: checks.check_sources(value, session.seen_urls) if session else [],
+                check=lambda result, value: checks.check_sources(value, session.seen_urls | earlier) if session else [],
             )
             if session:
                 self._absorb(session)

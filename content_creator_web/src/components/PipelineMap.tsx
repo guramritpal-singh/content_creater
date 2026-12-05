@@ -209,10 +209,22 @@ function buildGroups(pipeline: PipelineNode[]): { groups: Group[]; numbers: Map<
   return { groups, numbers };
 }
 
+/** Consecutive steps that run at the same time share a column; every other step is a column of one. */
+function toColumns(nodes: PipelineNode[]): PipelineNode[][] {
+  const columns: PipelineNode[][] = [];
+  for (const n of nodes) {
+    const last = columns[columns.length - 1];
+    if (n.parallel && last && last[0].parallel === n.parallel) last.push(n);
+    else columns.push([n]);
+  }
+  return columns;
+}
+
 const CREW_TEXT = {
   agent: {
     title: "Content crew",
-    subtitle: "AI agents (Claude) write the content, one task after another.",
+    subtitle:
+      "AI agents (Claude) plan, research, write, make and review the content. Steps stacked in a column run at the same time.",
   },
   service: {
     title: "Production steps",
@@ -240,6 +252,7 @@ function NodeCard({
   onSelect,
   roleText,
   reads,
+  team = [],
 }: {
   node: PipelineNode;
   number?: number;
@@ -247,6 +260,7 @@ function NodeCard({
   onSelect: () => void;
   roleText: string;
   reads: string[];
+  team?: string[];
 }) {
   return (
     <button
@@ -283,6 +297,11 @@ function NodeCard({
             )}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400">{roleText}</div>
+          {team.length > 0 && (
+            <div className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              with {team.join(", ")}, at the same time
+            </div>
+          )}
           {reads.length > 0 && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
               <span className="text-[11px] text-slate-400">reads</span>
@@ -325,7 +344,7 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
           </Tag>
         )}
         <Tag className="bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-          one task at a time, in order
+          in order, some at the same time
         </Tag>
         <span className="text-slate-500 dark:text-slate-400">
           Model: {overview.llm.label} · <span className="font-mono">{overview.llm.model}</span>
@@ -350,6 +369,7 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
                   onSelect={() => setSelected(n.key)}
                   roleText={who(n, agents)}
                   reads={n.task ? (tasks.get(n.task)?.receives_steps ?? []) : []}
+                  team={(n.team ?? []).slice(1).map((m) => agents.get(m.agent)?.role ?? m.agent)}
                 />
               </div>
             );
@@ -383,16 +403,38 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
                         {g.nodes.filter((n) => n.kind !== "human").length}{" "}
                         {g.crewKind === "agent" ? "tasks" : "steps"}
                         {g.nodes.some((n) => n.kind === "human") ? " and a pause for you" : ""}
-                        , in order
+                        {g.crewKind === "agent" ? ", in order, some at the same time" : ", in order"}
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{text.subtitle}</p>
                   </header>
                   <ol className="flex items-stretch">
-                    {g.nodes.map((n, i) => (
-                      <li key={n.key} className="flex items-stretch">
-                        {card(n)}
-                        {i < g.nodes.length - 1 && <Connector label={FLOWS[n.key]} />}
+                    {toColumns(g.nodes).map((column, i, columns) => (
+                      <li key={column[0].key} className="flex items-stretch">
+                        {column.length > 1 ? (
+                          <div
+                            className="flex flex-col gap-2 rounded-lg border border-dashed border-slate-400 p-2 dark:border-slate-600"
+                            aria-label="These steps run at the same time"
+                          >
+                            <span className="text-center text-[10px] font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">
+                              at the same time
+                            </span>
+                            {column.map((n) => (
+                              <Fragment key={n.key}>{card(n)}</Fragment>
+                            ))}
+                          </div>
+                        ) : (
+                          card(column[0])
+                        )}
+                        {i < columns.length - 1 && (
+                          <Connector
+                            label={
+                              column.length > 1
+                                ? "scenes · title, tags · thumbnail"
+                                : FLOWS[column[0].key]
+                            }
+                          />
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -433,6 +475,7 @@ export default function PipelineMap({ overview }: { overview: PipelineOverview }
 
           {node.kind === "agent" && agent && task && (
             <>
+              {node.summary && <p className="text-sm leading-relaxed">{node.summary}</p>}
               <Section title="The agent">
                 <div className="space-y-2 rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
                   <p className="font-semibold">{agent.role}</p>

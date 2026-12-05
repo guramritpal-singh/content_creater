@@ -43,6 +43,21 @@ STEP_OUTPUTS = {
 }
 
 
+# Steps whose agents work at the same time, and what to say about the agent steps that need explaining.
+PARALLEL = {"storyboard": "production", "packaging": "production", "thumbnail": "production"}
+STEP_NOTES = {
+    "plan": "The producer picks which researchers this video needs and gives each a short focus. "
+            "Set ENGINE_PRODUCER=off and the whole team works instead.",
+    "research": "The chosen researchers work at the same time, each on their own part: the explanation, the data, the myths.",
+    "factcheck": "Checks the brief and sends claims it cannot confirm back to the researcher who wrote them "
+                 "(ENGINE_FACTCHECK_ROUNDS, 0 turns it off).",
+    "storyboard": "Made at the same time as the packaging and the thumbnail, all from the script.",
+    "packaging": "Made at the same time as the storyboard and the thumbnail, so its chapter times are estimates from the script.",
+    "thumbnail": "Made at the same time as the storyboard and the packaging, from the script.",
+    "crosscheck": "The reviewer reads script, scenes, title and thumbnail together. The producer then decides which "
+                  "pieces to send back, and those are redone. A new script means the storyboard, packaging and "
+                  "thumbnail are made again (ENGINE_REVIEW_ROUNDS, 0 turns it off).",
+}
 PLACEHOLDER_STEP = {"package": "packaging"}  # a prompt's {package} is the packaging step's output
 STRUCTURED_TASKS = {"scene_task", "factcheck_task", "review_task", "producer_plan_task", "producer_decide_task"}
 
@@ -175,6 +190,10 @@ def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
         if key in task_for:
             task = task_for[key]
             node.update(kind="agent", agent=task["agent"], task=task["key"], produces=STEP_OUTPUTS[key])
+            if key in STEP_NOTES:
+                node["summary"] = STEP_NOTES[key]
+            if key in PARALLEL:
+                node["parallel"] = PARALLEL[key]  # nodes with the same value run at the same time
             if key == "research" and len(team_of[key]) > 1:
                 node["team"] = team_of[key]  # these agents work at the same time
         elif key == "review":
