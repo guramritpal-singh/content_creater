@@ -188,3 +188,34 @@ def test_auto_means_tools_with_the_api_but_not_through_the_claude_login(monkeypa
 
 def test_the_tool_instructions_have_no_braces_that_would_be_read_as_inputs():
     assert "{" not in TOOL_INSTRUCTIONS and "}" not in TOOL_INSTRUCTIONS
+
+
+def test_a_section_sent_back_may_keep_the_addresses_it_cited_before(fakes, web, monkeypatch, tmp_path):
+    """The new search session has not seen the earlier attempt's pages, but the section was checked against them then."""
+    from content_creater_flow.models import Claim, FactCheck
+
+    old = "https://old.example/page"
+    monkeypatch.setenv("ENGINE_MAX_REVISIONS", "2")
+    monkeypatch.setenv("ENGINE_FACTCHECK_ROUNDS", "1")
+    sessions = []
+
+    def play(tools):
+        search, _ = tools
+        play_agent(tools)
+        if not sessions:  # only the first attempt of the data researcher found the old page
+            search.session.seen_urls.add(old)
+        sessions.append(search.session)
+
+    fakes.on_tools = play
+    flagged = Claim(claim="A wrong number", section="data", verdict="wrong", fix="Use the right one.")
+    fakes.responses = {
+        "research_data": [f"Facts citing {old} and {SEEN}.", f"Better facts citing {old} and {SEEN}."],
+        "factcheck": [FactCheck(claims=[flagged]), FactCheck(claims=[flagged])],
+    }
+    # Only the data researcher is sent back, and only its first attempt saw the old page.
+    monkeypatch.setattr(fakes, "on_call", None)
+    flow, _ = run(tmp_path)
+
+    data_calls = [inputs for step, inputs in fakes.calls if step == "research_data"]
+    assert len(data_calls) == 2, "the revised section was not sent back a second time for citing its own earlier pages"
+    assert f"Better facts citing {old}" in flow.state.sections["data"]

@@ -502,10 +502,13 @@ class ContentFlow(Flow[ContentState]):
         def work(name: str):
             session, tools = self._web(progress_key, progress, research_team.LABELS[name], **SPECIALIST_BUDGET)
             inputs = {**self._crew_inputs(), "revision_notes": jobs[name], "direction": self._direction(name)}
+            # When a section is sent back, its earlier text may cite pages found in the earlier attempt, which this new
+            # session has not seen. They were checked then, so they are fine to keep.
+            earlier = checks.urls_in(self.state.sections.get(name, "")) | {s["url"] for s in self.state.sources}
             _, value, problems, attempts = self._run_attempts(
                 progress, progress_key, f"research_{name}", inputs, session=session, tools=tools,
                 label=research_team.LABELS[name],
-                check=lambda result, value: checks.check_sources(value, session.seen_urls) if session else [],
+                check=lambda result, value: checks.check_sources(value, session.seen_urls | earlier) if session else [],
             )
             if session:
                 self._absorb(session)
