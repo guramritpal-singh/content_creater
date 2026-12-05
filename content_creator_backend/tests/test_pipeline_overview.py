@@ -13,11 +13,15 @@ def overview(monkeypatch):
 
 
 def test_agents_and_tasks_come_from_the_config_files(overview):
-    assert [a["key"] for a in overview["agents"]] == ["researcher", "scriptwriter", "scene_director", "packager"]
-    assert [t["key"] for t in overview["tasks"]] == list(STEP_TASKS.values())
+    assert [a["key"] for a in overview["agents"]] == [
+        "topic_researcher", "data_researcher", "myth_buster", "fact_checker", "scriptwriter", "scene_director", "packager",
+        "thumbnail_designer", "reviewer", "producer",
+    ]
+    assert sorted(t["key"] for t in overview["tasks"]) == sorted(STEP_TASKS.values())
     for agent in overview["agents"]:
         assert agent["role"] and agent["goal"] and agent["backstory"]
-        assert len(agent["tasks"]) == 1
+        # the producer has two jobs: planning the research, and deciding what the review sends back
+        assert len(agent["tasks"]) == (2 if agent["key"] == "producer" else 1)
 
 
 def test_every_task_points_at_a_real_agent(overview):
@@ -28,14 +32,20 @@ def test_every_task_points_at_a_real_agent(overview):
 
 
 def test_data_flow_between_steps_is_derived_from_the_prompts(overview):
-    tasks = {t["step"]: t for t in overview["tasks"]}
+    tasks = {}
+    for t in overview["tasks"]:
+        tasks.setdefault(t["step"], t)  # the first task of a step (the producer's decision is part of the review step)
+    assert tasks["plan"]["receives_steps"] == []
     assert tasks["research"]["receives_steps"] == []
+    assert tasks["factcheck"]["receives_steps"] == ["research"]
     assert tasks["script"]["receives_steps"] == ["research"]
     assert tasks["storyboard"]["receives_steps"] == ["script"]
-    assert tasks["packaging"]["receives_steps"] == ["script", "storyboard"]
-    assert tasks["storyboard"]["structured_output"] is True
-    # Every agent is told the client's specifics.
-    assert all("notes" in t["receives_brief"] for t in tasks.values())
+    assert tasks["packaging"]["receives_steps"] == ["script"]  # made at the same time as the storyboard
+    assert tasks["thumbnail"]["receives_steps"] == ["script"]
+    assert tasks["crosscheck"]["receives_steps"] == ["script", "storyboard", "packaging", "thumbnail"]
+    assert tasks["storyboard"]["structured_output"] is True and tasks["crosscheck"]["structured_output"] is True
+    # Every agent that writes is told the client's specifics (the fact-checker only checks what it is given).
+    assert all("notes" in t["receives_brief"] for step, t in tasks.items() if step not in ("factcheck", "crosscheck"))
 
 
 def test_a_step_only_receives_outputs_of_earlier_steps(overview):
@@ -50,7 +60,7 @@ def test_pipeline_matches_the_steps_jobs_actually_run(overview):
     assert keys[0] == "brief" and keys[-1] == "outputs"
     assert keys[1:-1] == plan_steps(True, True, True, True, "ai_image")
     kinds = {n["key"]: n["kind"] for n in overview["pipeline"]}
-    assert kinds["research"] == kinds["packaging"] == "agent"
+    assert kinds["research"] == kinds["factcheck"] == kinds["packaging"] == "agent"
     assert kinds["review"] == "human" and kinds["voiceover"] == kinds["video"] == "service"
     assert all(n["optional"] for n in overview["pipeline"] if n["key"] in ("review", "voiceover", "video"))
 
@@ -83,3 +93,22 @@ def test_pipeline_endpoint(client, monkeypatch):
     monkeypatch.setenv("API_KEY", "secret")
     assert client.get("/pipeline").status_code == 401
     assert client.get("/pipeline", headers={"X-API-Key": "secret"}).status_code == 200
+
+
+def test_the_research_step_shows_its_team_and_the_fact_check_follows_it(overview):
+    nodes = {n["key"]: n for n in overview["pipeline"]}
+    assert [m["agent"] for m in nodes["research"]["team"]] == ["topic_researcher", "data_researcher", "myth_buster"]
+    assert nodes["research"]["agent"] == "topic_researcher"  # the lead, for screens that show one agent
+    assert "team" not in nodes["script"]
+    order = [n["key"] for n in overview["pipeline"]]
+    assert order.index("research") < order.index("factcheck") < order.index("script")
+    assert nodes["factcheck"]["agent"] == "fact_checker"
+
+
+def test_the_producer_plans_first_and_the_reviewer_checks_last(overview):
+    nodes = {n["key"]: n for n in overview["pipeline"]}
+    order = [n["key"] for n in overview["pipeline"]]
+    assert nodes["plan"]["agent"] == "producer" and order.index("plan") < order.index("research")
+    assert nodes["thumbnail"]["agent"] == "thumbnail_designer"
+    assert nodes["crosscheck"]["agent"] == "reviewer" and "team" not in nodes["crosscheck"]
+    assert order.index("packaging") < order.index("thumbnail") < order.index("crosscheck") < order.index("review")

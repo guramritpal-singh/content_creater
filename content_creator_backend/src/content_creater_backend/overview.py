@@ -18,7 +18,7 @@ from content_creator_media.config.pipeline import (
     settings_path,
 )
 from content_creater_flow.crews.content_crew import CONFIG_DIR
-from content_creater_flow.crews.content_crew.content_crew import STEP_TASKS
+from content_creater_flow.crews.content_crew.content_crew import TASK_STEP
 from content_creater_flow.llm.factory import llm_info
 from content_creater_backend.jobs.steps import STEP_LABELS, plan_steps
 from content_creator_media.audio.elevenlabs import resolve_model, resolve_voice_id
@@ -32,11 +32,19 @@ BRIEF_FIELDS = {
     "notes": "Specifics: tone, points to cover, things to avoid",
 }
 STEP_OUTPUTS = {
+    "plan": "The producer's plan",
     "research": "Research brief",
+    "factcheck": "Fact-checked research brief",
     "script": "Narration script",
     "storyboard": "Storyboard (scenes as JSON)",
-    "packaging": "Title, description, tags, thumbnail",
+    "packaging": "Title, description, tags",
+    "thumbnail": "Thumbnail concept",
+    "crosscheck": "Review of script, scenes and title",
 }
+
+
+PLACEHOLDER_STEP = {"package": "packaging"}  # a prompt's {package} is the packaging step's output
+STRUCTURED_TASKS = {"scene_task", "factcheck_task", "review_task", "producer_plan_task", "producer_decide_task"}
 
 
 def _load(name: str) -> dict:
@@ -69,10 +77,10 @@ def _agents(agents_cfg: dict, tasks_cfg: dict) -> list[dict]:
 
 
 def _tasks(tasks_cfg: dict) -> list[dict]:
-    step_of = {task: step for step, task in STEP_TASKS.items()}
+    step_of = TASK_STEP  # the research team's three tasks all belong to the one research step
     tasks = []
     for key, cfg in tasks_cfg.items():
-        names = _placeholders(cfg["description"])
+        names = [PLACEHOLDER_STEP.get(n, n) for n in _placeholders(cfg["description"])]
         tasks.append(
             {
                 "key": key,
@@ -83,7 +91,7 @@ def _tasks(tasks_cfg: dict) -> list[dict]:
                 "receives_brief": [n for n in names if n in BRIEF_FIELDS],
                 "receives_steps": [n for n in names if n in STEP_OUTPUTS],
                 "produces": step_of.get(key),
-                "structured_output": key == "scene_task",
+                "structured_output": key in STRUCTURED_TASKS,
             }
         )
     return tasks
@@ -147,7 +155,11 @@ def _relative(path: Path) -> str:
 
 def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
     """Every stage in order, including the ones that are not crew agents."""
-    task_for = {t["step"]: t for t in tasks}
+    task_for: dict[str, dict] = {}
+    team_of: dict[str, list[dict]] = {}
+    for t in tasks:  # a step run by several agents (the research team) shows its first as the lead
+        task_for.setdefault(t["step"], t)
+        team_of.setdefault(t["step"], []).append({"agent": t["agent"], "task": t["key"]})
     nodes: list[dict] = [
         {
             "key": "brief",
@@ -163,6 +175,8 @@ def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
         if key in task_for:
             task = task_for[key]
             node.update(kind="agent", agent=task["agent"], task=task["key"], produces=STEP_OUTPUTS[key])
+            if key == "research" and len(team_of[key]) > 1:
+                node["team"] = team_of[key]  # these agents work at the same time
         elif key == "review":
             node.update(
                 kind="human",
@@ -228,6 +242,8 @@ def _pipeline(tasks: list[dict], settings: PipelineSettings) -> list[dict]:
                 "script.md",
                 "storyboard.json",
                 "youtube_package.md",
+                "thumbnail_concept.md",
+                "review.md",
                 "audio/*.mp3",
                 "video/final.mp4",
             ],

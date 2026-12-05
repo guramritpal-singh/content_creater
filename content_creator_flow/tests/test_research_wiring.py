@@ -35,8 +35,11 @@ def web(monkeypatch):
     monkeypatch.setenv("ENGINE_TOOLS", "on")
     made = []
 
-    def make(on_activity=None):
-        session = ResearchSession(provider=FakeProvider(), reader=fake_reader, on_activity=on_activity)
+    def make(max_searches=8, max_fetches=6, on_activity=None):
+        session = ResearchSession(
+            provider=FakeProvider(), reader=fake_reader, max_searches=max_searches, max_fetches=max_fetches,
+            on_activity=on_activity,
+        )
         made.append(session)
         return session
 
@@ -44,8 +47,8 @@ def web(monkeypatch):
     return made
 
 
-def run(tmp_path):
-    runtime = memory_runtime(ENGINE_STEPS)
+def run(tmp_path, runtime=None):
+    runtime = runtime or memory_runtime(ENGINE_STEPS)
     flow = ContentFlow(runtime=runtime)
     flow.kickoff({"crewai_trigger_payload": {**PAYLOAD, "output_dir": str(tmp_path)}})
     return flow, runtime
@@ -57,58 +60,70 @@ def play_agent(tools):
     search.session.fetch(SEEN)
 
 
-def test_with_tools_off_the_researcher_gets_none(fakes, tmp_path):
+SPECIALIST_STEPS = ("research_topic", "research_data", "research_myths")
+
+
+def test_with_tools_off_nobody_gets_any(fakes, tmp_path):
     run(tmp_path)
-    assert fakes.tools_given["research"] is None
+    assert all(tools is None for tools in fakes.tools_given.values())
     assert not (tmp_path / "sources.json").exists()
 
 
-def test_only_the_researcher_gets_tools(fakes, web, tmp_path):
+def test_the_research_team_and_the_fact_checker_get_tools_and_nobody_else(fakes, web, monkeypatch, tmp_path):
+    monkeypatch.setenv("ENGINE_FACTCHECK_ROUNDS", "1")
     fakes.on_tools = play_agent
     run(tmp_path)
-    assert [t.name for t in fakes.tools_given["research"]] == ["web_search", "read_web_page"]
+    for step in (*SPECIALIST_STEPS, "factcheck"):
+        assert [t.name for t in fakes.tools_given[step]] == ["web_search", "read_web_page"]
     assert all(fakes.tools_given[step] is None for step in ("script", "storyboard", "packaging"))
+
+
+def test_each_specialist_has_its_own_budget(fakes, web, tmp_path):
+    fakes.on_tools = play_agent
+    run(tmp_path)
+    assert len(web) == 3 and all(session.max_searches == 5 and session.max_fetches == 4 for session in web)
 
 
 def test_the_pages_read_are_listed_in_the_brief_saved_and_reported(fakes, web, tmp_path):
     fakes.on_tools = play_agent
     flow, runtime = run(tmp_path)
 
-    assert flow.state.research.endswith(f"## Sources\n- Sky facts - {SEEN}")
+    assert flow.state.research.endswith("## Sources" + chr(10) + f"- Sky facts - {SEEN}")  # once, though all three read it
     assert runtime.checkpoints.get("res1", "research") == flow.state.research  # the script step sees it too
     saved = json.loads((tmp_path / "sources.json").read_text(encoding="utf-8"))
     assert saved == {"queries": ["why is the sky blue"], "sources": [{"title": "Sky facts", "url": SEEN}]}
     assert runtime.progress("res1").details["research"] == "Searched 1x, read 1 page(s)"
 
 
-def test_each_search_and_page_read_shows_as_the_steps_progress_line(fakes, web, tmp_path):
+def test_each_search_and_page_read_shows_as_the_steps_progress_line_with_who_did_it(fakes, web, tmp_path):
     seen = []
     runtime = memory_runtime(ENGINE_STEPS)
     progress = runtime.progress("res1")
     real_start = progress.start
     progress.start = lambda key, detail=None: (seen.append(detail), real_start(key, detail))[1]
     fakes.on_tools = play_agent
-    flow = ContentFlow(runtime=runtime)
-    flow.kickoff({"crewai_trigger_payload": {**PAYLOAD, "output_dir": str(tmp_path)}})
-    assert seen[:3] == [None, "Searching: why is the sky blue", "Reading: example.org"]
+    run(tmp_path, runtime)
+    for who in ("Subject", "Data", "Myths"):
+        assert f"{who}: Searching: why is the sky blue" in seen and f"{who}: Reading: example.org" in seen
 
 
 def test_a_brief_written_without_searching_is_said_so_not_hidden(fakes, web, tmp_path):
-    _, runtime = run(tmp_path)  # the agent used no tools
+    _, runtime = run(tmp_path)  # the agents used no tools
     assert runtime.progress("res1").details["research"] == "No web research was done"
     assert not (tmp_path / "sources.json").exists()
 
 
-def test_made_up_addresses_are_sent_back_for_revision(fakes, web, monkeypatch, tmp_path):
+def test_made_up_addresses_are_sent_back_to_the_specialist_who_wrote_them(fakes, web, monkeypatch, tmp_path):
     monkeypatch.setenv("ENGINE_MAX_REVISIONS", "2")
     fakes.on_tools = play_agent
-    fakes.responses = {"research": ["Brief citing https://made-up.example/fact.", f"Brief citing {SEEN}."]}
+    fakes.responses = {"research_data": ["Facts citing https://made-up.example/fact.", f"Facts citing {SEEN}."]}
     flow, _ = run(tmp_path)
 
-    research_calls = [inputs for step, inputs in fakes.calls if step == "research"]
-    assert len(research_calls) == 2
-    assert "https://made-up.example/fact" in research_calls[1]["revision_notes"]
-    assert flow.state.research.startswith(f"Brief citing {SEEN}.")
+    data_calls = [inputs for step, inputs in fakes.calls if step == "research_data"]
+    assert len(data_calls) == 2
+    assert "https://made-up.example/fact" in data_calls[1]["revision_notes"]
+    assert len([1 for step, _ in fakes.calls if step == "research_topic"]) == 1  # the others were fine
+    assert f"Facts citing {SEEN}." in flow.state.sections["data"]
 
 
 def test_a_stop_request_during_a_search_stops_the_job(fakes, web, tmp_path):

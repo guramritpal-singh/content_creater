@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from content_creater_backend.api.app import create_app
 from content_creater_backend.persistence import engine, repository
 
-DRAFT = ["research", "script", "storyboard", "packaging"]
+DRAFT = ["research", "script", "storyboard", "packaging", "thumbnail"]
 
 
 def steps_by_key(job):
@@ -24,7 +24,7 @@ def test_voiceover_failure_resumes_at_voiceover(client, wait_for, fakes):
     assert steps["video"]["status"] == "pending"
     assert failed["error"] == "RuntimeError: elevenlabs down"
     assert failed["resumable"] is True and failed["resume_from"] == "voiceover"
-    assert fakes.crew_calls == DRAFT
+    assert fakes.in_order() == DRAFT
 
     fakes.fail_produce = False
     assert client.post(f"/jobs/{job_id}/resume").status_code == 200
@@ -32,7 +32,7 @@ def test_voiceover_failure_resumes_at_voiceover(client, wait_for, fakes):
 
     assert done["status"] == "completed" and done["error"] is None
     assert done["resume_count"] == 1 and done["resumable"] is False
-    assert fakes.crew_calls == DRAFT, "the LLM steps must not run again"
+    assert fakes.in_order() == DRAFT, "the LLM steps must not run again"
     steps = steps_by_key(done)
     assert steps["voiceover"]["attempts"] == 2
     assert all(steps[k]["attempts"] == 1 for k in DRAFT)
@@ -44,16 +44,17 @@ def test_mid_draft_failure_resumes_with_saved_outputs(client, wait_for, fakes):
     job_id = client.post("/jobs", json={"topic": "midway"}).json()["id"]
     failed = wait_for(job_id, "failed")
     assert failed["resume_from"] == "storyboard"
-    assert fakes.crew_calls == ["research", "script", "storyboard"]
+    assert fakes.crew_calls[:2] == ["research", "script"]
+    assert sorted(fakes.crew_calls[2:]) == ["packaging", "storyboard", "thumbnail"]  # the others finished while it failed
 
     fakes.fail_steps = set()
     client.post(f"/jobs/{job_id}/resume")
     wait_for(job_id, "completed", "failed")
 
-    assert fakes.crew_calls == ["research", "script", "storyboard", "storyboard", "packaging"]
+    assert fakes.crew_calls.count("storyboard") == 2  # only the failed one was run again
+    assert fakes.crew_calls.count("packaging") == fakes.crew_calls.count("thumbnail") == 1
     # The retried step received the script saved by the first attempt.
     assert fakes.crew_inputs["storyboard"]["script"] == "script output for midway"
-    assert fakes.crew_inputs["packaging"]["storyboard"] != ""
 
 
 def test_resume_can_fail_again_and_be_resumed_again(client, wait_for, fakes):
@@ -70,7 +71,7 @@ def test_resume_can_fail_again_and_be_resumed_again(client, wait_for, fakes):
     client.post(f"/jobs/{job_id}/resume")
     final = wait_for(job_id, "completed")
     assert final["resume_count"] == 2
-    assert fakes.crew_calls == DRAFT
+    assert fakes.in_order() == DRAFT
 
 
 def test_resume_after_approval_does_not_ask_again(client, wait_for, fakes):
@@ -85,7 +86,7 @@ def test_resume_after_approval_does_not_ask_again(client, wait_for, fakes):
     client.post(f"/jobs/{job_id}/resume")
     final = wait_for(job_id, "completed", "awaiting_approval")
     assert final["status"] == "completed"
-    assert fakes.crew_calls == DRAFT
+    assert fakes.in_order() == DRAFT
 
 
 @pytest.mark.parametrize("topic_status", ["completed", "awaiting_approval"])
@@ -101,7 +102,9 @@ def test_only_failed_jobs_can_be_resumed(client, wait_for, topic_status):
 def test_checkpoints_are_stored_in_the_database(client, wait_for):
     job_id = client.post("/jobs", json={"topic": "persisted"}).json()["id"]
     wait_for(job_id, "completed")
-    assert repository.get_artifact(job_id, "research") == "research output for persisted"
+    brief = repository.get_artifact(job_id, "research")
+    assert "## Subject research" in brief and "research output for persisted" in brief  # the three parts, put together
+    assert repository.get_artifact(job_id, "research_data") == "research output for persisted"  # and each part on its own
     assert repository.get_artifact(job_id, "script") == "script output for persisted"
     assert '"scenes"' in repository.get_artifact(job_id, "storyboard")
     assert repository.get_artifact(job_id, "packaging") == "packaging output for persisted"
@@ -113,7 +116,7 @@ def test_jobs_survive_a_restart(client, wait_for, database):
 
     engine.configure(f"sqlite:///{database.as_posix()}")  # new engine on the same database
     assert repository.get_job(job_id)["status"] == "completed"
-    assert len(repository.get_steps(job_id)) == 6  # no review step without require_approval
+    assert len(repository.get_steps(job_id)) == 10  # no review step without require_approval
 
 
 def test_restart_fails_interrupted_jobs_but_they_can_be_resumed(fakes, wait_for):
