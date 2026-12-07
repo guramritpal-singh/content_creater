@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createJob, decideJob, getJob } from "@/lib/api";
+import { MODEL_NAME } from "@/lib/models";
 
 export interface FormState {
   error: string | null;
@@ -50,6 +51,10 @@ async function create(formData: FormData): Promise<{ jobId: string } | { error: 
   if (!Number.isInteger(duration) || duration < 1 || duration > 30) {
     return { error: "Length must be a whole number of minutes from 1 to 30." };
   }
+  const model = String(formData.get("visuals_model") ?? "").trim();
+  if (model && (model.length > 200 || !MODEL_NAME.test(model))) {
+    return { error: "The model name should look like owner/name (or owner/name:version)." };
+  }
 
   const { job, error } = await createJob({
     topic,
@@ -61,6 +66,7 @@ async function create(formData: FormData): Promise<{ jobId: string } | { error: 
     require_approval: formData.get("require_approval") === "on",
     require_video_approval: formData.get("require_video_approval") === "on",
     visuals: parseVisuals(formData.get("visuals")),
+    visuals_model: model || null,
     conversation: parseConversation(formData.get("conversation")),
   });
   if (error || !job) {

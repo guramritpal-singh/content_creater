@@ -7,19 +7,23 @@ it does, which keeps it lean. Turning the storyboard into a voiceover and a vide
 
 ```
 src/content_creater_flow/
-├── flows/      the CrewAI Flow: plan, research, fact-check, script, storyboard + packaging + thumbnail, review, with checkpoints
-│               (research_team.py puts the researchers' sections together)
-├── crews/      the agents and tasks (config/agents.yaml and tasks.yaml)
-├── llm/        picks the Anthropic API or the local Claude Code CLI
-├── checks.py   plain-code checks on what the agents write (length, scenes, title, cited links)
-├── tools/      web search, a safe page reader and the research session the researcher uses
-├── services/   step labels and stop requests
-├── ports.py    what the engine needs from whoever runs it: step progress and checkpoints
-├── logs/       per-job logging
-├── models/     Scene and Storyboard, the agents' structured output
-├── testing.py  a stand-in for the paid agent calls, shared by the engine's and the backend's tests
-└── main.py     `uv run engine`: run the flow on its own
-tests/          the engine's own tests: no database, no web stack, no media libraries
+├── flows/        the workflow
+│   ├── content_flow.py   the graph: plan, research, fact-check, script, storyboard + packaging + thumbnail, review, save
+│   ├── research_team.py  puts the researchers' sections, sources and doubtful claims together
+│   └── checks.py         plain-code checks on what the agents write (length, scenes, title, cited links)
+├── crews/        the agents and tasks (config/agents.yaml and tasks.yaml)
+├── models/       the agents' structured answers: storyboard, fact-check, plan, review
+├── tools/        web search, a safe page reader and the research session the researchers use
+├── llm/          picks the gateway, the Anthropic API or the local Claude Code CLI
+├── runtime/      what a host plugs in
+│   ├── ports.py          step progress and checkpoints (and in-memory versions)
+│   ├── steps.py          the engine's steps and their labels
+│   └── cancel.py         stop requests
+├── logs/         per-job logging
+├── settings.py   the engine's settings, read from the environment
+├── testing.py    a stand-in for the paid agent calls, shared by the engine's and the backend's tests
+└── main.py       `uv run engine`: run the flow on its own
+tests/            the engine's own tests: no database, no web stack, no media libraries
 ```
 
 Its dependencies are CrewAI and a few small libraries for the research tools (`ddgs`, `httpx`, `beautifulsoup4`).
@@ -40,7 +44,7 @@ and `youtube_package.md` to `output/engine/<id>/`. To make the audio and video f
 
 ## How a host plugs in
 
-The flow reports each step and saves each step's output through two small interfaces in `ports.py`:
+The flow reports each step and saves each step's output through two small interfaces in `runtime/ports.py`:
 
 - `ProgressSink`: `status`, `is_done`, `start`, `done`, `skip` for a job's steps
 - `CheckpointStore`: `get` and `save` a step's output

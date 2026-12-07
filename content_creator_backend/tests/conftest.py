@@ -3,13 +3,14 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from content_creater_backend.api import auth
+from content_creater_backend.auth import session as auth
 from content_creater_backend.api.app import create_app
 from content_creater_backend.jobs import service
 from content_creator_media import studio as production  # noqa: F401
 from content_creator_media.testing import MediaFakes, install_media_fakes
 from content_creater_flow.testing import STORYBOARD, EngineFakes, install_fakes  # noqa: F401 - STORYBOARD is re-exported for the tests
-from content_creater_backend.persistence import engine, overrides
+from content_creater_backend.persistence import engine
+from content_creater_backend.settings import pipeline_overrides
 
 class Fakes(EngineFakes, MediaFakes):
     """Every paid call (agents, voice, ffmpeg) faked at once, with one object to inspect."""
@@ -35,7 +36,7 @@ def database(tmp_path, monkeypatch):
     monkeypatch.setenv("AUTH_PASSWORD", "test-password")
     monkeypatch.setenv("AUTH_SECRET", "test-secret")  # not the real output/auth.key
     engine.configure(f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
-    overrides.install()
+    pipeline_overrides.install()
     yield tmp_path / "test.db"
     engine.get_engine().dispose()
 

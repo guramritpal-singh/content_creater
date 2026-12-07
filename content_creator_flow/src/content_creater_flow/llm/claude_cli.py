@@ -18,7 +18,7 @@ from typing import Any
 from crewai import BaseLLM
 
 from content_creater_flow.logs import current_job_id
-from content_creater_flow.services import cancel
+from content_creater_flow.runtime import cancel
 
 log = logging.getLogger(__name__)
 

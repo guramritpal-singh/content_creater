@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Protocol
 
-from content_creater_flow.services import cancel
+from content_creater_flow.runtime import cancel
 
 
 class ProgressSink(Protocol):

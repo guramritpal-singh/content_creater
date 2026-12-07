@@ -8,8 +8,9 @@ import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import text
 
-from content_creater_backend import credentials
-from content_creater_backend.persistence import engine, repository
+from content_creater_backend.settings import credentials
+from content_creater_backend.persistence import engine
+from content_creater_backend.persistence.repositories import artifacts as artifact_repo, publications as publication_repo
 from content_creater_backend.publish import defaults, oauth, registry
 from content_creater_backend.publish import service as publishing
 from content_creater_backend.publish import youtube
@@ -364,7 +365,7 @@ def test_a_finished_video_is_listed_and_published(client, wait_for, fake_youtube
 
 def test_the_form_details_include_defaults_and_platforms(client, wait_for, fake_youtube):
     job_id = finished_job(client, wait_for)
-    repository.save_artifact(job_id, "packaging", PACKAGE)
+    artifact_repo.save_artifact(job_id, "packaging", PACKAGE)
     detail = client.get(f"/publish/jobs/{job_id}").json()
     assert detail["defaults"]["title"] == "Why Is the Sky Blue? (For Kids)" and detail["topic"] == "Why is the sky blue"
     assert detail["platforms"][0]["connected"] is True and detail["publications"] == []
@@ -400,7 +401,7 @@ def test_a_video_that_is_still_being_sent_is_not_sent_twice(client, wait_for, fa
     job_id = finished_job(client, wait_for)
     first = client.post(f"/publish/jobs/{job_id}", json=BODY).json()[0]["id"]
     wait_pub(client, first, "published")
-    repository.update_publication(first, status="uploading")
+    publication_repo.update_publication(first, status="uploading")
     assert client.post(f"/publish/jobs/{job_id}", json=BODY).status_code == 409
 
 
@@ -414,8 +415,8 @@ def test_jobs_without_a_video_are_not_publishable(client, wait_for, fake_youtube
 def test_uploads_interrupted_by_a_restart_can_be_retried(client, wait_for, fake_youtube):
     job_id = finished_job(client, wait_for)
     meta = {"title": "t", "description": "", "tags": [], "visibility": "private", "made_for_kids": False}
-    repository.create_publication("p1", job_id, "youtube", meta)
-    repository.update_publication("p1", status="uploading")
+    publication_repo.create_publication("p1", job_id, "youtube", meta)
+    publication_repo.update_publication("p1", status="uploading")
     assert publishing.mark_interrupted() == 1
     assert client.get("/publish/publications/p1").json()["status"] == "failed"
 

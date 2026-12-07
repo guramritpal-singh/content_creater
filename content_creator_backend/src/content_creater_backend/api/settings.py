@@ -4,12 +4,12 @@ import os
 
 from fastapi import APIRouter, Body, HTTPException
 
-from content_creater_backend import credentials
+from content_creater_backend.settings import credentials
 from content_creator_media.config import pipeline
 from content_creater_backend.publish import oauth
 from content_creater_backend.publish.types import CATALOG
 from content_creator_media.visuals.own import OwnFootageProvider, scan
-from content_creater_backend.persistence import overrides as stored_overrides
+from content_creater_backend.settings import pipeline_overrides as stored_overrides
 
 settings_router = APIRouter(prefix="/settings", tags=["settings"])
 

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from content_creater_backend.api.app import create_app
-from content_creater_backend import credentials
+from content_creater_backend.settings import credentials
 from content_creater_backend.persistence import engine
 
 SECRET = "sk-test-very-secret-123"

@@ -1,6 +1,7 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from content_creator_media.config.pipeline import MODEL_NAME_PATTERN
+from pydantic import BaseModel, Field, field_validator
 
 from content_creater_backend.brief.models import ChatMessage
 
@@ -20,6 +21,15 @@ class JobRequest(BaseModel):
     # Where each scene's picture comes from. "default" uses pipeline.yaml's visuals.default and is
     # replaced by the actual choice when the job is created.
     visuals: Literal["default", "plain", "stock", "own", "ai_image", "ai_video"] = "default"
+    # The AI model for ai_image / ai_video, on the service pipeline.yaml names (fal or Replicate),
+    # e.g. "bytedance/seedance-1-lite". None uses that service's model from pipeline.yaml.
+    # Dropped when the job's visuals are not AI.
+    visuals_model: str | None = Field(default=None, max_length=200, pattern=f"^{MODEL_NAME_PATTERN}$")
+
+    @field_validator("visuals_model", mode="before")
+    @classmethod
+    def _blank_is_default(cls, value):
+        return value.strip() or None if isinstance(value, str) else value
     # The planning chat this job came from, kept as its source. Not used to run the job; the
     # brief above is what the agents receive.
     conversation: list[ChatMessage] = Field(default_factory=list, max_length=100)

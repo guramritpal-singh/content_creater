@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 
 import requests
 
-from content_creater_backend import credentials
+from content_creater_backend.settings import credentials
 from content_creater_backend.publish.types import (
     NotConnected,
     PublishError,

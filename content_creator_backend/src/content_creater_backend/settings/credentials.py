@@ -18,7 +18,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 
 from content_creater_backend import paths
-from content_creater_backend.persistence import repository
+from content_creater_backend.persistence.repositories import settings as setting_repo
 
 log = logging.getLogger(__name__)
 
@@ -96,14 +96,14 @@ def save(name: str, value: str) -> None:
     if len(value) > 500 or any(c.isspace() for c in value):
         raise CredentialError("That does not look like an API key (it has spaces or is far too long).")
     token = _fernet().encrypt(value.encode()).decode()
-    repository.set_setting(_PREFIX + name, token)
+    setting_repo.set_setting(_PREFIX + name, token)
     _apply(name, value)
     log.info("Saved %s from the dashboard", name)
 
 
 def delete(name: str) -> None:
     _check(name)
-    repository.delete_setting(_PREFIX + name)
+    setting_repo.delete_setting(_PREFIX + name)
     _apply(name, None)
     log.info("Removed the saved %s", name)
 
@@ -112,7 +112,7 @@ def load_into_environ() -> int:
     """Decrypt every saved key into the process environment. Called when the backend starts."""
     loaded = 0
     for name in ALL:
-        token = repository.get_setting(_PREFIX + name)
+        token = setting_repo.get_setting(_PREFIX + name)
         if not isinstance(token, str):
             continue
         try:
@@ -128,7 +128,7 @@ def load_into_environ() -> int:
 def status(names: dict[str, str] | None = None) -> list[dict]:
     """For each key: whether it is set and where from. Never the value."""
     names = NAMES if names is None else names
-    saved = {name for name in names if repository.get_setting(_PREFIX + name) is not None}
+    saved = {name for name in names if setting_repo.get_setting(_PREFIX + name) is not None}
     rows = []
     for name, purpose in names.items():
         if name in saved and os.getenv(name):
@@ -146,11 +146,11 @@ def status(names: dict[str, str] | None = None) -> list[dict]:
 
 def save_json(key: str, data: dict) -> None:
     token = _fernet().encrypt(json.dumps(data).encode()).decode()
-    repository.set_setting(_PREFIX + key, token)
+    setting_repo.set_setting(_PREFIX + key, token)
 
 
 def load_json(key: str) -> dict | None:
-    token = repository.get_setting(_PREFIX + key)
+    token = setting_repo.get_setting(_PREFIX + key)
     if not isinstance(token, str):
         return None
     try:
@@ -161,4 +161,4 @@ def load_json(key: str) -> dict | None:
 
 
 def delete_json(key: str) -> None:
-    repository.delete_setting(_PREFIX + key)
+    setting_repo.delete_setting(_PREFIX + key)

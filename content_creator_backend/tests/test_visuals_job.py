@@ -70,6 +70,33 @@ def test_an_invalid_option_is_rejected(client):
     assert client.post("/jobs", json={"topic": "Topic", "visuals": "dalle"}).status_code == 422
 
 
+def test_a_job_may_pick_its_own_ai_model(client, wait_for, fakes, maker, monkeypatch):
+    seen = []
+    monkeypatch.setattr(gen, "build_provider", lambda mode, s: (seen.append(s), maker)[1])
+    job = client.post(
+        "/jobs", json={"topic": "Topic", "visuals": "ai_image", "visuals_model": "owner/picked-1.0"}
+    ).json()
+    assert job["request"]["visuals_model"] == "owner/picked-1.0"
+    assert wait_for(job["id"], "completed", "failed")["status"] == "completed"
+    service = getattr(seen[0].visuals, seen[0].visuals.provider)
+    assert service.image_model == "owner/picked-1.0"
+
+
+def test_a_model_is_dropped_when_the_visuals_are_not_ai(client, wait_for, fakes, maker):
+    job = client.post("/jobs", json={"topic": "Topic", "visuals": "stock", "visuals_model": "owner/name"}).json()
+    assert job["request"]["visuals_model"] is None
+    blank = client.post("/jobs", json={"topic": "Topic", "visuals": "ai_video", "visuals_model": "  "}).json()
+    assert blank["request"]["visuals_model"] is None
+    for created in (job, blank):
+        wait_for(created["id"], "completed", "failed")
+
+
+@pytest.mark.parametrize("bad", ["../../v1/account", "owner", "owner/../x", "owner/name?x=1", "a/b:c:d", "/owner/name"])
+def test_a_model_name_that_is_not_one_is_rejected(client, bad):
+    response = client.post("/jobs", json={"topic": "Topic", "visuals": "ai_video", "visuals_model": bad})
+    assert response.status_code == 422
+
+
 def test_a_visuals_failure_ends_on_a_plain_background_without_redoing_the_voice(client, wait_for, fakes, maker):
     from content_creator_media.config.pipeline import PipelineSettings
 

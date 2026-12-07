@@ -34,6 +34,8 @@ export interface JobRequest {
   /** Pause after the voiceover so you can listen first. Missing on older jobs. */
   require_video_approval?: boolean;
   visuals?: "default" | "plain" | "stock" | "own" | "ai_image" | "ai_video";
+  /** The job's own AI model; null or missing means the one in the pipeline settings. */
+  visuals_model?: string | null;
   /** The planning chat the job was created from (only for jobs made through the chat). */
   conversation?: { role: "user" | "assistant"; content: string }[];
 }

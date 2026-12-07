@@ -1,44 +1,11 @@
+"""Routes: /jobs: create, list and follow jobs, their gates (approve, reject, finish), stop, resume and files."""
+
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
-from content_creater_backend.brief import assistant
-from content_creater_backend.brief.models import ChatRequest, ChatResponse
-from content_creater_backend.overview import describe
 from content_creater_backend.jobs import JobRequest, service
 
-# Public: no API key needed.
-health_router = APIRouter()
-
-# Protected: the pipeline: its agents, tasks and how work flows between steps.
-pipeline_router = APIRouter(prefix="/pipeline", tags=["pipeline"])
-
-# Protected: the chat that builds a job request.
-brief_router = APIRouter(prefix="/brief", tags=["brief"])
-
-# Protected: app.py attaches the API-key dependency when including this router.
 jobs_router = APIRouter(prefix="/jobs", tags=["jobs"])
-
-
-@health_router.get("/health")
-def health() -> dict:
-    return {"status": "ok"}
-
-
-@pipeline_router.get("")
-def get_pipeline() -> dict:
-    """The pipeline: agents, their tasks and every step in order, read from the crew's config files."""
-    return describe()
-
-
-@brief_router.post("/chat")
-def chat(request: ChatRequest) -> ChatResponse:
-    """One turn of the brief conversation. Send the whole chat and the current brief each time."""
-    try:
-        return assistant.chat(request)
-    except Exception as exc:  # noqa: BLE001 - the LLM backend can fail in many ways
-        raise HTTPException(
-            status_code=502, detail=f"The assistant could not answer: {type(exc).__name__}: {exc}"
-        ) from exc
 
 
 @jobs_router.post("", status_code=202)

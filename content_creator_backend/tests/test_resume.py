@@ -5,7 +5,8 @@ from fastapi.testclient import TestClient
 
 from content_creater_backend.api.app import create_app
 from conftest import signed_in
-from content_creater_backend.persistence import engine, repository
+from content_creater_backend.persistence import engine
+from content_creater_backend.persistence.repositories import artifacts as artifact_repo, jobs as job_repo, steps as step_repo
 
 DRAFT = ["research", "script", "storyboard", "packaging", "thumbnail"]
 
@@ -103,12 +104,12 @@ def test_only_failed_jobs_can_be_resumed(client, wait_for, topic_status):
 def test_checkpoints_are_stored_in_the_database(client, wait_for):
     job_id = client.post("/jobs", json={"topic": "persisted"}).json()["id"]
     wait_for(job_id, "completed")
-    brief = repository.get_artifact(job_id, "research")
+    brief = artifact_repo.get_artifact(job_id, "research")
     assert "## Subject research" in brief and "research output for persisted" in brief  # the three parts, put together
-    assert repository.get_artifact(job_id, "research_data") == "research output for persisted"  # and each part on its own
-    assert repository.get_artifact(job_id, "script") == "script output for persisted"
-    assert '"scenes"' in repository.get_artifact(job_id, "storyboard")
-    assert repository.get_artifact(job_id, "packaging") == "packaging output for persisted"
+    assert artifact_repo.get_artifact(job_id, "research_data") == "research output for persisted"  # and each part on its own
+    assert artifact_repo.get_artifact(job_id, "script") == "script output for persisted"
+    assert '"scenes"' in artifact_repo.get_artifact(job_id, "storyboard")
+    assert artifact_repo.get_artifact(job_id, "packaging") == "packaging output for persisted"
 
 
 def test_jobs_survive_a_restart(client, wait_for, database):
@@ -116,16 +117,16 @@ def test_jobs_survive_a_restart(client, wait_for, database):
     wait_for(job_id, "completed")
 
     engine.configure(f"sqlite:///{database.as_posix()}")  # new engine on the same database
-    assert repository.get_job(job_id)["status"] == "completed"
-    assert len(repository.get_steps(job_id)) == 10  # no review step without require_approval
+    assert job_repo.get_job(job_id)["status"] == "completed"
+    assert len(step_repo.get_steps(job_id)) == 10  # no review step without require_approval
 
 
 def test_restart_fails_interrupted_jobs_but_they_can_be_resumed(fakes, wait_for):
     steps = [("research", "Researching"), ("script", "Writing")]
     for job_id, status in (("aaa", "running"), ("bbb", "queued"), ("ccc", "awaiting_approval")):
-        repository.create_job(job_id, {"topic": "x" * 5, "voiceover": False, "make_video": False}, steps)
-        repository.update_job(job_id, status=status)
-    repository.set_step("aaa", "research", "running")
+        job_repo.create_job(job_id, {"topic": "x" * 5, "voiceover": False, "make_video": False}, steps)
+        job_repo.update_job(job_id, status=status)
+    step_repo.set_step("aaa", "research", "running")
 
     with TestClient(create_app(), headers=signed_in()) as restarted:
         statuses = {j["id"]: j["status"] for j in restarted.get("/jobs").json()}

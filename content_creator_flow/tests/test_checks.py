@@ -2,7 +2,7 @@
 
 import pytest
 
-from content_creater_flow import checks
+from content_creater_flow.flows import checks
 from content_creater_flow.models import Scene, Storyboard
 
 

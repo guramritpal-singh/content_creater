@@ -15,6 +15,8 @@ import {
   type VisualsMode,
 } from "@/lib/brief";
 import type { ChatSummary } from "@/lib/chats";
+import type { VisualsSettings } from "@/lib/settings";
+import ModelPicker from "@/components/ModelPicker";
 
 type Line = ChatMessage | { role: "error"; content: string };
 
@@ -44,9 +46,11 @@ const GREETING_LINE: Line = { role: "assistant", content: GREETING };
 export default function BriefChat({
   defaultLabel,
   initialChats = [],
+  visualsSettings,
 }: {
   defaultLabel?: string;
   initialChats?: ChatSummary[];
+  visualsSettings?: VisualsSettings;
 }) {
   const [lines, setLines] = useState<Line[]>([GREETING_LINE]);
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
@@ -501,6 +505,13 @@ export default function BriefChat({
               ))}
             </select>
           </label>
+          {brief.make_video && (
+            <ModelPicker
+              mode={brief.visuals}
+              visuals={visualsSettings}
+              className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+            />
+          )}
         </fieldset>
 
         {/* The chat is saved with the job as its source. */}

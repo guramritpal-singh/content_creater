@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from content_creater_backend.brief.models import Brief, ChatMessage
-from content_creater_backend.persistence import repository
+from content_creater_backend.persistence.repositories import chats as chat_repo
 
 chats_router = APIRouter(prefix="/chats", tags=["chats"])
 
@@ -30,12 +30,12 @@ def _title(body: ChatBody) -> str:
 @chats_router.get("")
 def list_chats() -> list[dict]:
     """Saved chats, newest first (without their messages)."""
-    return repository.list_chats()
+    return chat_repo.list_chats()
 
 
 @chats_router.post("", status_code=201)
 def create_chat(body: ChatBody) -> dict:
-    return repository.create_chat(
+    return chat_repo.create_chat(
         uuid.uuid4().hex[:12], _title(body), [m.model_dump() for m in body.messages],
         body.brief.model_dump(), body.ready,
     )
@@ -43,7 +43,7 @@ def create_chat(body: ChatBody) -> dict:
 
 @chats_router.get("/{chat_id}")
 def get_chat(chat_id: str) -> dict:
-    chat = repository.get_chat(chat_id)
+    chat = chat_repo.get_chat(chat_id)
     if chat is None:
         raise HTTPException(status_code=404, detail="Chat not found")
     return chat
@@ -57,12 +57,12 @@ def save_chat(chat_id: str, body: ChatBody) -> dict:
     )
     if body.job_id:
         values["job_id"] = body.job_id
-    if not repository.update_chat(chat_id, **values):
+    if not chat_repo.update_chat(chat_id, **values):
         raise HTTPException(status_code=404, detail="Chat not found")
-    return repository.get_chat(chat_id)  # type: ignore[return-value]
+    return chat_repo.get_chat(chat_id)  # type: ignore[return-value]
 
 
 @chats_router.delete("/{chat_id}", status_code=204)
 def delete_chat(chat_id: str) -> None:
-    if not repository.delete_chat(chat_id):
+    if not chat_repo.delete_chat(chat_id):
         raise HTTPException(status_code=404, detail="Chat not found")

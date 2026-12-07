@@ -5,21 +5,19 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from content_creater_flow import logs
-from content_creater_backend.api.routes import (
-    brief_router,
-    health_router,
-    jobs_router,
-    pipeline_router,
-)
-from content_creater_backend.api.auth import auth_router, require_user
+from content_creater_backend.api.auth import auth_router
+from content_creater_backend.api.brief import brief_router
 from content_creater_backend.api.chats import chats_router
+from content_creater_backend.api.health import health_router
+from content_creater_backend.api.jobs import jobs_router
+from content_creater_backend.api.pipeline import pipeline_router
 from content_creater_backend.api.publish import publish_callback_router, publish_router
-from content_creater_backend.api.security import require_api_key
 from content_creater_backend.api.settings import settings_router
-from content_creater_backend import credentials
+from content_creater_backend.auth.guards import require_api_key, require_user
 from content_creater_backend.jobs import service
+from content_creater_backend.persistence import engine
 from content_creater_backend.publish import service as publishing
-from content_creater_backend.persistence import engine, overrides
+from content_creater_backend.settings import credentials, pipeline_overrides
 
 
 log = logging.getLogger(__name__)
@@ -33,7 +31,7 @@ async def lifespan(_: FastAPI):
     # Connect first so a bad DATABASE_URL stops startup with a clear error.
     engine.get_engine()
     log.info("Database: %s", engine.describe())
-    overrides.install()  # saved pipeline settings come from the database
+    pipeline_overrides.install()  # saved pipeline settings come from the database
     try:
         credentials.load_into_environ()  # keys saved from the dashboard, decrypted into memory
     except Exception as exc:  # noqa: BLE001 - the app still starts; keys from .env keep working

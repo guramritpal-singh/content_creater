@@ -47,7 +47,13 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
         </div>
         <p className="text-sm text-slate-500 dark:text-slate-400">
           <span className="font-mono">{job.id}</span> · {job.request.audience} ·{" "}
-          {job.request.duration_minutes} min · created {formatDate(job.created_at)} UTC
+          {job.request.duration_minutes} min
+          {job.request.visuals_model && (
+            <>
+              {" "}· model <span className="font-mono">{job.request.visuals_model}</span>
+            </>
+          )}{" "}
+          · created {formatDate(job.created_at)} UTC
         </p>
 
         {job.request.notes && (

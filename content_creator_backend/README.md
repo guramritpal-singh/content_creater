@@ -70,35 +70,51 @@ Full endpoint, payload and settings reference: [docs/API.md](docs/API.md).
 
 ```
 src/content_creater_backend/
-├── api/                REST API
-│   ├── app.py            FastAPI app, startup and error handling
-│   ├── routes.py         job, pipeline and brief endpoints
-│   ├── settings.py       settings, API keys and connectors
-│   ├── chats.py          saved planning chats
-│   ├── publish.py        publishing endpoints and the sign-in callback
-│   ├── security.py       X-API-Key check
+├── api/                HTTP routes, one module per area
+│   ├── app.py            builds the app: routers, who may call them, startup, error handling
+│   ├── health.py         /health (open)
+│   ├── auth.py           /auth/login, /auth/me (no registration)
+│   ├── jobs.py           /jobs: create, follow, approve, stop, resume, files
+│   ├── brief.py          /brief/chat
+│   ├── chats.py          /chats: saved planning chats
+│   ├── pipeline.py       /pipeline
+│   ├── settings.py       /settings: pipeline settings, API keys, connectors
+│   ├── publish.py        /publish and the platforms' sign-in callback
 │   └── server.py         `serve` entry point (uvicorn)
-├── jobs/               job lifecycle: create, run, approve, reject, stop, resume (no HTTP)
-├── persistence/        database: schema, engine, JDBC URL parsing, repository,
-│                       and the runtime (progress, checkpoints, saved settings) handed to the engine
-├── publish/            publishing finished videos to platforms (YouTube; TikTok and Instagram later)
+├── auth/               who may call the API
+│   ├── session.py        the one user: password check, lockout, session tokens
+│   └── guards.py         route dependencies: X-API-Key and a signed-in user
+├── jobs/               job lifecycle (no HTTP)
+│   ├── models.py         the job request
+│   ├── steps.py          which steps a job has
+│   ├── service.py        create, run, approve, reject, stop, resume
+│   └── engine_runtime.py the database-backed progress and checkpoints handed to the engine
 ├── brief/              the chat assistant that turns an idea into a job request
-├── credentials.py      API keys and connector secrets, encrypted in the database
-├── overview.py         the pipeline description shown on the dashboard
+├── publish/            publishing finished videos to platforms (YouTube; TikTok and Instagram later)
+├── pipeline/
+│   └── overview.py       the pipeline description shown on the dashboard
+├── settings/           what is saved from the dashboard
+│   ├── credentials.py    API keys and connector secrets, encrypted in the database
+│   └── pipeline_overrides.py  pipeline settings laid over pipeline.yaml
+├── persistence/        the database
+│   ├── engine.py         the connection (DATABASE_URL, SQLite by default)
+│   ├── url.py            JDBC SQL Server strings to SQLAlchemy URLs
+│   ├── schema.py         the tables
+│   └── repositories/     every read and write: jobs, steps, artifacts, settings, chats, publications
 ├── paths.py            where the data folder is (next to this project, not the current directory)
 ├── cli/commands.py     kickoff, run_with_trigger, resume, plot
 └── main.py             the same commands, for `crewai run`-style entry
-tests/                  pytest suite (195 tests, no LLM or network calls)
+tests/                  pytest suite (no LLM or network calls)
 docs/API.md             API reference
 ```
 
 The engine (`../content_creator_flow`) and the media app (`../content_creator_media`) know nothing about this
-project, or about each other. This project gives them database-backed runtimes (`persistence/progress.py`):
-step progress, saved checkpoints and saved pipeline settings. `jobs/steps.py` puts a job's steps together:
+project, or about each other. This project gives them database-backed runtimes: step progress and saved
+checkpoints (`jobs/engine_runtime.py`) and saved pipeline settings (`settings/pipeline_overrides.py`). `jobs/steps.py` puts a job's steps together:
 the engine's four, the draft approval, then the media app's. The storyboard the engine writes is handed to the
 media app as JSON, and `tests/test_storyboard_contract.py` fails if the two projects' models drift apart.
 Dependencies point one way: `api` and `cli` call `jobs`, which runs the engine's flow and then the media app's
-`produce`; `publish`, `brief` and `jobs` use `persistence`. Neither project below this one imports it.
+`produce`; `jobs`, `publish`, `settings` and the chat routes read and write through `persistence/repositories`. Neither project below this one imports it.
 
 ## How a job runs
 

@@ -3,8 +3,8 @@
 from content_creator_media.steps import GATES as MEDIA_GATES
 from content_creator_media.steps import STEP_LABELS as MEDIA_LABELS
 from content_creator_media.steps import plan_steps as plan_media_steps
-from content_creater_flow.services.progress import ENGINE_STEPS
-from content_creater_flow.services.progress import STEP_LABELS as ENGINE_LABELS
+from content_creater_flow.runtime.steps import ENGINE_STEPS
+from content_creater_flow.runtime.steps import STEP_LABELS as ENGINE_LABELS
 
 STEP_LABELS = {**ENGINE_LABELS, "review": "Waiting for your approval", **MEDIA_LABELS}
 

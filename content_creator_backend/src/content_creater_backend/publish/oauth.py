@@ -9,7 +9,7 @@ import secrets
 import time
 from urllib.parse import urlencode, urlparse
 
-from content_creater_backend.persistence import repository
+from content_creater_backend.persistence.repositories import settings as setting_repo
 from content_creater_backend.publish import registry
 from content_creater_backend.publish.types import PublishError
 
@@ -38,15 +38,15 @@ def begin(platform: str, return_to: str | None) -> str:
     """The URL to send the user to for signing in."""
     provider = registry.get_provider(platform)
     state = secrets.token_urlsafe(24)
-    repository.set_setting(_KEY + state, {"platform": platform, "return_to": _safe_return(return_to), "at": time.time()})
+    setting_repo.set_setting(_KEY + state, {"platform": platform, "return_to": _safe_return(return_to), "at": time.time()})
     return provider.auth_url(state, redirect_uri(platform))
 
 
 def finish(platform: str, state: str | None, code: str | None) -> tuple[str, str | None]:
     """Complete the sign-in. Returns (where to send the browser next, an error message or None)."""
-    saved = repository.get_setting(_KEY + state) if state else None
+    saved = setting_repo.get_setting(_KEY + state) if state else None
     if state:
-        repository.delete_setting(_KEY + state)  # one use only
+        setting_repo.delete_setting(_KEY + state)  # one use only
     if not isinstance(saved, dict) or saved.get("platform") != platform or time.time() - saved.get("at", 0) > STATE_TTL:
         return default_return_url(), "The sign-in link expired or was not started here. Try connecting again."
     return_to = saved["return_to"]
