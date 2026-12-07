@@ -44,7 +44,9 @@ def _prepare_visuals(
         return report
 
     if ai and progress.status("visuals") not in (None, "done", "skipped"):
-        log.info("Generating the visuals: mode %s, provider %s", mode, settings.visuals.provider)
+        models = getattr(settings.visuals, settings.visuals.provider)
+        model = models.image_model if mode == "ai_image" else models.video_model
+        log.info("Generating the visuals: mode %s, provider %s, model %s", mode, settings.visuals.provider, model)
         progress.start("visuals", f"Scene 0 of {total}")
         made = generate_visuals(storyboard, folder, settings, mode, on_scene=show("visuals"))
         fell_back = sum(1 for v in made.values() if v.note)
@@ -66,13 +68,15 @@ def produce(
     make_video: bool,
     progress: ProgressSink,
     visuals_mode: str = "plain",
+    visuals_model: str | None = None,
 ) -> None:
+    """`visuals_model` is a job's own AI model, used instead of the one pipeline.yaml names."""
     audio_dir = out_dir / "audio"
     scenes = storyboard.scenes
 
     # Read pipeline.yaml once, before any paid call, so a typo fails fast and a resume picks up the fix.
     try:
-        settings = load_settings()
+        settings = load_settings().with_ai_model(visuals_mode, visuals_model)
     except SettingsError:
         for key in ("voiceover", "video"):
             if progress.status(key) not in (None, "done"):

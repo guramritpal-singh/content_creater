@@ -129,7 +129,9 @@ def _resolve_visuals(requested: str) -> str:
 
 def create_job(request: JobRequest, start: bool = True) -> dict:
     job_id = uuid.uuid4().hex[:12]
-    request = request.model_copy(update={"visuals": _resolve_visuals(request.visuals)})
+    visuals = _resolve_visuals(request.visuals)
+    model = request.visuals_model if visuals in ("ai_image", "ai_video") else None  # only AI visuals have one
+    request = request.model_copy(update={"visuals": visuals, "visuals_model": model})
     steps = labelled_steps(
         plan_steps(
             request.voiceover,
@@ -143,10 +145,10 @@ def create_job(request: JobRequest, start: bool = True) -> dict:
     job_dir(job_id).mkdir(parents=True, exist_ok=True)
     _jlog(job_id).info(
         "Job created: topic=%r audience=%r length=%s min, voiceover=%s video=%s, draft approval=%s, "
-        "audio approval=%s, visuals=%s, notes=%d chars; steps: %s",
+        "audio approval=%s, visuals=%s (model %s), notes=%d chars; steps: %s",
         request.topic, request.audience, request.duration_minutes, request.voiceover,
         request.make_video, request.require_approval, request.require_video_approval,
-        request.visuals, len(request.notes), " > ".join(key for key, _ in steps),
+        request.visuals, request.visuals_model or "pipeline default", len(request.notes), " > ".join(key for key, _ in steps),
     )
     if start:
         EXECUTOR.submit(run_job, job_id)
@@ -272,7 +274,7 @@ def _produce_media(request: dict, job_id: str) -> None:
         return
     studio.produce(
         job_dir(job_id), MediaStoryboard.model_validate_json(saved), voiceover, make_video, progress,
-        request["visuals"],
+        request["visuals"], request.get("visuals_model"),  # jobs from before the model picker have none
     )
 
 

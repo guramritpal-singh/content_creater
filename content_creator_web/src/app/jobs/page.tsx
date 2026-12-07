@@ -11,14 +11,14 @@ async function Forms() {
   const label = view ? describeVisuals(view.visuals) : undefined;
   return (
     <>
-      <BriefChat defaultLabel={label} initialChats={chats} />
+      <BriefChat defaultLabel={label} initialChats={chats} visualsSettings={view?.visuals} />
 
       <details className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
           Prefer a plain form?
         </summary>
         <div className="border-t border-slate-200 p-4 dark:border-slate-800">
-          <NewJobForm defaultLabel={label} />
+          <NewJobForm defaultLabel={label} visualsSettings={view?.visuals} />
         </div>
       </details>
     </>

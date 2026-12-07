@@ -257,3 +257,37 @@ def test_a_real_render_comes_out_at_the_configured_size(config, tmp_path):
 
 
 # ---- running a job ------------------------------------------------------------------------
+
+
+# ---- a job's own AI model ------------------------------------------------------------------
+
+
+def test_a_jobs_model_replaces_only_the_configured_services_model_for_its_kind():
+    from content_creator_media.config.pipeline import PipelineSettings
+
+    base = PipelineSettings.model_validate({"visuals": {"provider": "replicate"}})
+    video = base.with_ai_model("ai_video", "bytedance/seedance-1-lite")
+    assert video.visuals.replicate.video_model == "bytedance/seedance-1-lite"
+    assert video.visuals.replicate.image_model == base.visuals.replicate.image_model
+    assert video.visuals.replicate.video_input == base.visuals.replicate.video_input  # the extra inputs stay
+    assert video.visuals.fal == base.visuals.fal
+    assert base.visuals.replicate.video_model == "minimax/video-01"  # the original is untouched
+
+    image = base.with_ai_model("ai_image", "owner/name:abc123")
+    assert image.visuals.replicate.image_model == "owner/name:abc123"
+
+
+def test_no_model_or_a_mode_that_is_not_ai_changes_nothing():
+    from content_creator_media.config.pipeline import PipelineSettings
+
+    base = PipelineSettings()
+    assert base.with_ai_model("ai_video", None) is base
+    assert base.with_ai_model("stock", "owner/name") is base
+
+
+@pytest.mark.parametrize("bad", ["../../v1/account", "owner", "owner/../x", "owner/name?x=1", "a/b:c:d"])
+def test_a_model_name_that_is_not_one_is_refused(bad):
+    from content_creator_media.config.pipeline import PipelineSettings, SettingsError
+
+    with pytest.raises(SettingsError):
+        PipelineSettings().with_ai_model("ai_video", bad)

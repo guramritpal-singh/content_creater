@@ -1,17 +1,26 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createJobAction, type FormState } from "@/app/jobs/actions";
-import { VISUALS_OPTIONS } from "@/lib/brief";
+import ModelPicker from "@/components/ModelPicker";
+import { VISUALS_OPTIONS, type VisualsMode } from "@/lib/brief";
+import type { VisualsSettings } from "@/lib/settings";
 
 const INPUT =
   "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950";
 
-export default function NewJobForm({ defaultLabel }: { defaultLabel?: string }) {
+export default function NewJobForm({
+  defaultLabel,
+  visualsSettings,
+}: {
+  defaultLabel?: string;
+  visualsSettings?: VisualsSettings;
+}) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     createJobAction,
     { error: null },
   );
+  const [visuals, setVisuals] = useState<VisualsMode>("default");
 
   return (
     <form action={action} className="space-y-4">
@@ -88,7 +97,13 @@ export default function NewJobForm({ defaultLabel }: { defaultLabel?: string }) 
         <label htmlFor="visuals" className="mb-1 block text-sm font-medium">
           Visuals
         </label>
-        <select id="visuals" name="visuals" defaultValue="default" className={INPUT}>
+        <select
+          id="visuals"
+          name="visuals"
+          value={visuals}
+          onChange={(e) => setVisuals(e.target.value as VisualsMode)}
+          className={INPUT}
+        >
           {VISUALS_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.value === "default" && defaultLabel ? `Pipeline default: ${defaultLabel}` : o.label}
@@ -100,6 +115,8 @@ export default function NewJobForm({ defaultLabel }: { defaultLabel?: string }) 
           REPLICATE_API_TOKEN on the backend and fall back to stock footage per scene on errors.
         </p>
       </div>
+
+      <ModelPicker mode={visuals} visuals={visualsSettings} className={INPUT} />
 
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="require_approval" defaultChecked className="mt-1" />

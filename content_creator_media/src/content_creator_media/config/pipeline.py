@@ -110,6 +110,11 @@ class VideoSettings(_Section):
 
 VisualsMode = Literal["plain", "stock", "own", "ai_image", "ai_video"]
 
+# An AI model's name: "owner/name", fal's "fal-ai/flux/schnell", or Replicate's "owner/name:version".
+# It becomes part of the service's URL, so every part must start with a letter or digit (no "..").
+MODEL_NAME_PATTERN = r"[A-Za-z0-9][\w.-]*(/[A-Za-z0-9][\w.-]*)+(:[A-Za-z0-9]+)?"
+MODEL_NAME = re.compile(MODEL_NAME_PATTERN)
+
 
 class FalSettings(_Section):
     """fal.ai. The `*_input` dicts are sent to the model as-is next to the prompt, because
@@ -149,6 +154,22 @@ class PipelineSettings(_Section):
     voiceover: VoiceoverSettings = Field(default_factory=VoiceoverSettings)
     visuals: VisualsSettings = Field(default_factory=VisualsSettings)
     video: VideoSettings = Field(default_factory=VideoSettings)
+
+    def with_ai_model(self, mode: str, model: str | None) -> "PipelineSettings":
+        """These settings with a job's own AI model in place of the configured provider's one.
+
+        Only the model name changes: the provider's `*_input` values are kept, since models on one
+        service mostly share names like aspect_ratio. A model that rejects them fails its scenes,
+        which then use the fallback with the service's error shown.
+        """
+        if not model or mode not in ("ai_image", "ai_video"):
+            return self
+        if not MODEL_NAME.fullmatch(model):
+            raise SettingsError(f"'{model}' is not a model name like owner/name")
+        field = "image_model" if mode == "ai_image" else "video_model"
+        service = getattr(self.visuals, self.visuals.provider).model_copy(update={field: model})
+        visuals = self.visuals.model_copy(update={self.visuals.provider: service})
+        return self.model_copy(update={"visuals": visuals})
 
 
 def settings_path() -> Path:
