@@ -35,11 +35,11 @@ Old: `research_step -> script_step -> storyboard_step -> packaging_step`, one ag
 | Storyboard, packaging and a new thumbnail agent run in parallel after the script | `produce_step`, `_make` |
 | A reviewer cross-checks script, scenes, title and thumbnail; pieces are sent back | `crosscheck_step`, `_send_back` |
 | New `factcheck_step` after research; it can send claims back to the specialist who wrote them | `factcheck_step` |
-| Plain-code checks after each agent, with a bounded revise loop (`ENGINE_MAX_REVISIONS`) | `_run_attempts`, `checks.py` |
+| Plain-code checks after each agent, with a bounded revise loop (`ENGINE_MAX_REVISIONS`) | `_run_attempts`, `flows/checks.py` |
 | Web tools for researchers (`web_search`, `read_web_page`), with a budget per agent | `_web`, `tools/` |
 | `sources.json` records what was searched and read | `_write_sources` |
 | Every step saves a checkpoint, so a failed job resumes where it stopped | `_load_checkpoints`, `_is_done` |
-| Progress reported per step, to the dashboard through the backend | `_progress`, `services/progress.py` |
+| Progress reported per step, to the dashboard through the backend | `_progress`, `runtime/steps.py` |
 | LLM through the claude-gateway (`LLM_BASE_URL`, `LLM_MODEL=openai/sonnet`) | `llm/factory.py` |
 
 ## Step by step

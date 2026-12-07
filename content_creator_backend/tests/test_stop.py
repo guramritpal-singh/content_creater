@@ -9,7 +9,7 @@ import pytest
 
 from content_creater_backend.jobs import JobRequest, service
 from content_creater_flow.llm.claude_cli import ClaudeCodeLLM
-from content_creater_flow.services import cancel
+from content_creater_flow.runtime import cancel
 
 BODY = {"topic": "Stop test"}
 

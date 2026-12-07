@@ -20,7 +20,7 @@ from content_creater_backend.jobs.models import JobRequest
 from content_creater_backend.persistence.repositories import artifacts as artifact_repo, jobs as job_repo, steps as step_repo
 from content_creater_backend.persistence.repositories.common import utcnow
 from content_creater_backend.persistence.schema import jobs as jobs_table
-from content_creater_flow.services import cancel
+from content_creater_flow.runtime import cancel
 from content_creater_backend.jobs.engine_runtime import DbProgress as Progress, db_runtime
 from content_creater_backend.jobs.steps import GATES, labelled_steps, plan_steps
 

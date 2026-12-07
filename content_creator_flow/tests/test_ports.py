@@ -3,9 +3,9 @@
 import pytest
 
 from content_creater_flow.flows import ContentFlow
-from content_creater_flow.ports import MemoryCheckpoints, memory_runtime
-from content_creater_flow.services import cancel
-from content_creater_flow.services.progress import ENGINE_STEPS
+from content_creater_flow.runtime.ports import MemoryCheckpoints, memory_runtime
+from content_creater_flow.runtime import cancel
+from content_creater_flow.runtime.steps import ENGINE_STEPS
 
 
 def test_planned_steps_start_pending_and_unplanned_ones_are_unknown():

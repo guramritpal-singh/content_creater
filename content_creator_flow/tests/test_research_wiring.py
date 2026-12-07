@@ -1,15 +1,16 @@
 """The researcher gets web tools (when allowed), and what it looked at is listed, saved and checked."""
 
 import json
+import threading
 
 import pytest
 
-from content_creater_flow import checks, settings
+from content_creater_flow import settings
 from content_creater_flow.crews.content_crew.content_crew import TOOL_INSTRUCTIONS
-from content_creater_flow.flows import ContentFlow, content_flow
-from content_creater_flow.ports import memory_runtime
-from content_creater_flow.services import cancel
-from content_creater_flow.services.progress import ENGINE_STEPS
+from content_creater_flow.flows import ContentFlow, checks, content_flow
+from content_creater_flow.runtime.ports import memory_runtime
+from content_creater_flow.runtime import cancel
+from content_creater_flow.runtime.steps import ENGINE_STEPS
 from content_creater_flow.tools import ResearchSession
 from content_creater_flow.tools.fetch import Page
 from content_creater_flow.tools.search import SearchResult
@@ -197,15 +198,21 @@ def test_a_section_sent_back_may_keep_the_addresses_it_cited_before(fakes, web, 
     old = "https://old.example/page"
     monkeypatch.setenv("ENGINE_MAX_REVISIONS", "2")
     monkeypatch.setenv("ENGINE_FACTCHECK_ROUNDS", "1")
-    sessions = []
+    data_attempts = []
+    current = threading.local()  # the researchers work at the same time, so each thread notes whose call it is
+
+    def note(step):
+        current.step = step
 
     def play(tools):
         search, _ = tools
         play_agent(tools)
-        if not sessions:  # only the first attempt of the data researcher found the old page
-            search.session.seen_urls.add(old)
-        sessions.append(search.session)
+        if getattr(current, "step", None) == "research_data":
+            if not data_attempts:  # only the first attempt of the data researcher found the old page
+                search.session.seen_urls.add(old)
+            data_attempts.append(search.session)
 
+    fakes.on_call = note
     fakes.on_tools = play
     flagged = Claim(claim="A wrong number", section="data", verdict="wrong", fix="Use the right one.")
     fakes.responses = {
@@ -213,7 +220,6 @@ def test_a_section_sent_back_may_keep_the_addresses_it_cited_before(fakes, web, 
         "factcheck": [FactCheck(claims=[flagged]), FactCheck(claims=[flagged])],
     }
     # Only the data researcher is sent back, and only its first attempt saw the old page.
-    monkeypatch.setattr(fakes, "on_call", None)
     flow, _ = run(tmp_path)
 
     data_calls = [inputs for step, inputs in fakes.calls if step == "research_data"]

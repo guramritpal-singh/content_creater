@@ -6,8 +6,8 @@ import pytest
 
 from content_creater_flow.flows import ContentFlow
 from content_creater_flow.models import Decision, Direction, Issue, Plan, Review, Send
-from content_creater_flow.ports import memory_runtime
-from content_creater_flow.services.progress import ENGINE_STEPS
+from content_creater_flow.runtime.ports import memory_runtime
+from content_creater_flow.runtime.steps import ENGINE_STEPS
 
 PAYLOAD = {"job_id": "prod1", "topic": "Alberta winters", "duration_minutes": 1}
 
