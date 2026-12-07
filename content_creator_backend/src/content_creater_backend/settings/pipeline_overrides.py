@@ -5,21 +5,21 @@ source" for saved values; `install()` registers this module's database-backed on
 """
 
 from content_creator_media.config import pipeline
-from content_creater_backend.persistence import repository
+from content_creater_backend.persistence.repositories import settings as setting_repo
 
 OVERRIDES_KEY = "pipeline_overrides"
 
 
 def read() -> dict | None:
-    return repository.get_setting(OVERRIDES_KEY)
+    return setting_repo.get_setting(OVERRIDES_KEY)
 
 
 def save(value: dict) -> None:
-    repository.set_setting(OVERRIDES_KEY, value)
+    setting_repo.set_setting(OVERRIDES_KEY, value)
 
 
 def clear() -> None:
-    repository.delete_setting(OVERRIDES_KEY)
+    setting_repo.delete_setting(OVERRIDES_KEY)
 
 
 def install() -> None:

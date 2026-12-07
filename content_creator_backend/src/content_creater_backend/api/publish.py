@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
-from content_creater_backend.persistence import repository
+from content_creater_backend.persistence.repositories import publications as publication_repo
 from content_creater_backend.publish import oauth, registry
 from content_creater_backend.publish import service as publishing
 from content_creater_backend.publish.types import CATALOG, PublishError, Visibility
@@ -83,7 +83,7 @@ def publish_video(job_id: str, body: PublishRequest) -> list[dict]:
 
 @publish_router.get("/publications/{pub_id}")
 def get_publication(pub_id: str) -> dict:
-    pub = repository.get_publication(pub_id)
+    pub = publication_repo.get_publication(pub_id)
     if pub is None:
         raise HTTPException(status_code=404, detail="Not found")
     return {k: v for k, v in pub.items() if k != "upload_url"}

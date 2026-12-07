@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from content_creater_backend.api import auth
+from content_creater_backend.auth import session as auth
 from content_creater_backend.api.app import create_app
 
 

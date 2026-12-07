@@ -4,13 +4,14 @@ The engine (CrewAI crews and flow, LLM access, the media pipeline) is the `conte
 package. This package runs it as a service and keeps its state.
 
 Package layout:
-    api/          FastAPI app: routes, security, settings, chats, publishing
+    api/          HTTP routes, one module per area, and the app that puts them together
+    auth/         who may call the API: the one user, session tokens, the API key
     jobs/         job lifecycle: create, run, approve, reject, stop, resume (no HTTP)
-    persistence/  database: schema, engine, repository, and the runtime handed to the flow
-    publish/      publishing videos to platforms (YouTube; TikTok and Instagram later)
     brief/        the planning-chat assistant
-    credentials.py  API keys and connector secrets, encrypted in the database
-    overview.py   the pipeline description shown on the dashboard
+    publish/      publishing videos to platforms (YouTube; TikTok and Instagram later)
+    pipeline/     the pipeline description shown on the dashboard
+    settings/     what is saved from the dashboard: API keys, pipeline settings
+    persistence/  the database: connection, tables, and repositories (all reads and writes)
     cli/          command-line entry points
 """
 
